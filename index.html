@@ -70,7 +70,7 @@
     .portrait-card {
       width: 100%;
       max-width: 480px;
-      height: clamp(460px, 75vh, 560px);
+      min-height: clamp(480px, 78vh, 600px);
       touch-action: pan-y;
       will-change: transform, opacity;
     }
@@ -398,6 +398,32 @@
           </div>
         </div>
 
+        <!-- MULTIPLE CHOICE QUESTION / POLL CREATOR SECTION -->
+        <div class="bg-obsidian border border-obsidian-border rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-gold uppercase tracking-wider text-[11px] font-heading">Multiple Choice Question / Poll</label>
+            <div class="flex items-center gap-2">
+              <span class="text-[10px] text-zinc-400 font-semibold">Enable Question</span>
+              <input type="checkbox" id="enablePollCheckbox" onchange="togglePollInputs()" class="w-4 h-4 accent-amber-500 cursor-pointer">
+            </div>
+          </div>
+
+          <div id="pollInputsContainer" class="hidden space-y-2 pt-2 border-t border-obsidian-border/60">
+            <div>
+              <label class="block font-semibold text-zinc-400 mb-1 text-[10px]">Question / Prompt</label>
+              <input type="text" id="pollQuestion" placeholder="e.g. Which defensive set was most effective in Q4?" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            </div>
+            
+            <div class="space-y-1.5">
+              <label class="block font-semibold text-zinc-400 text-[10px]">Options (Fill at least 2)</label>
+              <input type="text" class="poll-option-input w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-gold h-9" placeholder="Option A (e.g. 2-3 Zone)">
+              <input type="text" class="poll-option-input w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-gold h-9" placeholder="Option B (e.g. Full-Court Man Press)">
+              <input type="text" class="poll-option-input w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-gold h-9" placeholder="Option C (Optional)">
+              <input type="text" class="poll-option-input w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-1.5 text-white focus:outline-none focus:border-gold h-9" placeholder="Option D (Optional)">
+            </div>
+          </div>
+        </div>
+
         <!-- TARGET AUDIENCE / SPECIFIC PLAYER ASSIGNMENT -->
         <div class="bg-obsidian border border-obsidian-border rounded-2xl p-3 space-y-2.5">
           <div class="flex items-center justify-between">
@@ -466,14 +492,25 @@
     </div>
   </div>
 
-  <!-- PLAYER REACTION MATRIX MODAL -->
+  <!-- PLAYER REACTION MATRIX & POLL RESPONSES MODAL -->
   <div id="complianceModal" class="hidden fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-start justify-center pt-3 sm:pt-6 px-2 sm:px-4 overflow-y-auto custom-scrollbar">
     <div class="bg-obsidian-card border border-obsidian-border rounded-2xl max-w-2xl w-full flex flex-col shadow-2xl overflow-hidden mb-6">
+      
+      <!-- Top Bar & Tabs -->
       <div class="p-3.5 border-b border-obsidian-border flex items-center justify-between bg-obsidian shrink-0">
-        <h3 class="font-heading text-xl font-bold tracking-wider text-gold uppercase">Player Reaction Matrix</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="switchComplianceTab('seen')" id="tabSeenBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-gold text-slate-950 shadow">
+            Seen Status
+          </button>
+          <button onclick="switchComplianceTab('polls')" id="tabPollsBtn" class="px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-obsidian-surface text-zinc-400 border border-obsidian-border">
+            Poll Responses
+          </button>
+        </div>
         <button onclick="closeComplianceModal()" class="text-zinc-400 active:text-white font-bold text-xl px-3">✕</button>
       </div>
-      <div class="p-3 overflow-x-auto flex-1 custom-scrollbar">
+
+      <!-- TAB 1: SEEN MATRIX -->
+      <div id="complianceSeenView" class="p-3 overflow-x-auto flex-1 custom-scrollbar">
         <table class="w-full text-left text-xs border-collapse">
           <thead>
             <tr class="border-b border-obsidian-border text-zinc-500 font-bold uppercase tracking-wider font-heading">
@@ -487,6 +524,33 @@
           </tbody>
         </table>
       </div>
+
+      <!-- TAB 2: POLL & MCQ RESPONSES -->
+      <div id="compliancePollsView" class="hidden p-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar text-xs">
+        <div>
+          <label class="block font-bold text-gold uppercase tracking-wider text-[11px] mb-1.5 font-heading">Select Multiple Choice Notice</label>
+          <select id="compliancePollSelect" onchange="renderPollComplianceTable()" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10 font-heading">
+          </select>
+        </div>
+
+        <div id="pollSummaryContainer" class="bg-obsidian border border-obsidian-border rounded-2xl p-3.5 space-y-2">
+          <!-- Summary option percentages -->
+        </div>
+
+        <div class="overflow-x-auto border border-obsidian-border rounded-2xl">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-obsidian border-b border-obsidian-border text-zinc-400 font-bold uppercase tracking-wider font-heading">
+                <th class="p-2.5">Player Name</th>
+                <th class="p-2.5">Response / Choice Selected</th>
+              </tr>
+            </thead>
+            <tbody id="pollPlayerResponsesTable" class="divide-y divide-obsidian-border text-zinc-200">
+            </tbody>
+          </table>
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -528,7 +592,8 @@
         date: new Date().toISOString().split('T')[0],
         seenBy: [],
         targetPlayers: [],
-        comments: []
+        comments: [],
+        poll: null
       }
     ];
 
@@ -545,7 +610,7 @@
     let viewMode = 'carousel';
     let currentCarouselIndex = 0;
     let carouselDirection = 1;
-    let isDataLoaded = false; // Guard flag to prevent premature sync writes
+    let isDataLoaded = false;
 
     window.addEventListener('DOMContentLoaded', () => {
       populatePlayerDropdown();
@@ -767,19 +832,24 @@
                   date: String(p.date || new Date().toISOString().split('T')[0]),
                   seenBy: Array.isArray(p.seenBy) ? p.seenBy : [],
                   targetPlayers: Array.isArray(p.targetPlayers) ? p.targetPlayers : [],
-                  comments: Array.isArray(p.comments) ? p.comments : []
+                  comments: Array.isArray(p.comments) ? p.comments : [],
+                  poll: p.poll && typeof p.poll === 'object' ? {
+                    question: String(p.poll.question || ''),
+                    options: Array.isArray(p.poll.options) ? p.poll.options : [],
+                    responses: p.poll.responses && typeof p.poll.responses === 'object' ? p.poll.responses : {}
+                  } : null
                 }));
                 localStorage.setItem('jlc_wolves_posts', JSON.stringify(posts));
                 renderPosts();
               }
 
-              isDataLoaded = true; // Safe to allow sync writes
+              isDataLoaded = true;
               if (isForced) showToast("Live Sync Complete!");
             }
           })
           .catch(err => {
             console.error('Fetch error:', err);
-            isDataLoaded = true; // Fallback to local mode
+            isDataLoaded = true;
             showToast("Connection Error - Local Version Loaded");
           });
       } else {
@@ -811,7 +881,8 @@
           date: String(p.date || new Date().toISOString().split('T')[0]),
           seenBy: Array.isArray(p.seenBy) ? p.seenBy : [],
           targetPlayers: Array.isArray(p.targetPlayers) ? p.targetPlayers : [],
-          comments: Array.isArray(p.comments) ? p.comments : []
+          comments: Array.isArray(p.comments) ? p.comments : [],
+          poll: p.poll || null
         })),
         nextGame: {
           opponent: String(nextGameInfo.opponent || ''),
@@ -1051,6 +1122,26 @@
       }
     }
 
+    function submitPollVote(postId, optionIdx) {
+      if (currentProfile.role !== 'player' || !currentProfile.name) {
+        showToast('Only logged-in players can submit answers');
+        return;
+      }
+      const post = posts.find(p => p.id === postId);
+      if (!post || !post.poll) return;
+
+      if (!post.poll.responses) post.poll.responses = {};
+      post.poll.responses[currentProfile.name] = optionIdx;
+
+      if (!post.seenBy) post.seenBy = [];
+      if (!post.seenBy.includes(currentProfile.name)) {
+        post.seenBy.push(currentProfile.name);
+      }
+
+      saveData();
+      showToast('Response recorded!');
+    }
+
     function addComment(postId) {
       if (!currentProfile.name || currentProfile.role === 'parent') {
         showToast('Only players and coaches can comment');
@@ -1151,6 +1242,72 @@
         `;
       }
 
+      /* MULTIPLE CHOICE / POLL HTML GENERATION */
+      let pollHtml = '';
+      if (post.poll && post.poll.options && post.poll.options.length >= 2) {
+        const responses = post.poll.responses || {};
+        const playerResponse = currentProfile.role === 'player' ? responses[currentProfile.name] : undefined;
+        const totalVotes = Object.keys(responses).length;
+
+        const optionsHtml = post.poll.options.map((opt, optIdx) => {
+          const optVotes = Object.values(responses).filter(v => v === optIdx).length;
+          const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
+          const isSelected = playerResponse === optIdx;
+
+          if (currentProfile.role === 'player') {
+            /* PLAYERS SEE OPTIONS TO SELECT, BUT RESULTS/PERCENTAGES ARE HIDDEN */
+            return `
+              <button onclick="submitPollVote('${post.id}', ${optIdx})" class="w-full text-left p-2.5 rounded-xl border text-xs transition flex items-center justify-between ${isSelected ? 'bg-gold/20 border-gold text-gold font-bold shadow-md' : 'bg-obsidian border-obsidian-border text-zinc-200 hover:border-gold/50'}">
+                <span class="font-medium flex items-center gap-2">
+                  <span class="w-4 h-4 rounded-full border flex items-center justify-center text-[10px] ${isSelected ? 'border-gold bg-gold text-slate-950 font-black' : 'border-zinc-500'}">
+                    ${isSelected ? '✓' : String.fromCharCode(65 + optIdx)}
+                  </span>
+                  <span>${opt}</span>
+                </span>
+                ${isSelected ? '<span class="text-[10px] text-gold font-bold font-heading uppercase">Selected</span>' : ''}
+              </button>
+            `;
+          } else if (currentProfile.role === 'coach') {
+            /* COACH MODE SEES FULL LIVE PERCENTAGE BREAKDOWN ON THE CARD */
+            return `
+              <div class="w-full p-2.5 rounded-xl border border-obsidian-border bg-obsidian text-xs relative overflow-hidden flex items-center justify-between">
+                <div class="absolute left-0 top-0 bottom-0 bg-gold/15 pointer-events-none transition-all duration-500" style="width: ${pct}%"></div>
+                <span class="relative z-10 font-medium text-zinc-200 flex items-center gap-2">
+                  <span class="text-gold font-mono font-bold text-[10px]">${String.fromCharCode(65 + optIdx)}.</span>
+                  <span>${opt}</span>
+                </span>
+                <span class="relative z-10 text-[10px] font-mono font-bold text-gold">${pct}% (${optVotes})</span>
+              </div>
+            `;
+          } else {
+            /* PARENTS / GUESTS SEE OPTIONS WITHOUT PERCENTAGES */
+            return `
+              <div class="w-full p-2.5 rounded-xl border border-obsidian-border bg-obsidian text-xs flex items-center justify-between">
+                <span class="font-medium text-zinc-200 flex items-center gap-2">
+                  <span class="text-zinc-500 font-mono font-bold text-[10px]">${String.fromCharCode(65 + optIdx)}.</span>
+                  <span>${opt}</span>
+                </span>
+              </div>
+            `;
+          }
+        }).join('');
+
+        pollHtml = `
+          <div class="bg-obsidian-surface border border-gold/30 rounded-2xl p-3 space-y-2 my-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-bold text-gold uppercase tracking-wider font-heading flex items-center gap-1">
+                <svg class="w-3.5 h-3.5 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                ${post.poll.question || 'Multiple Choice Question'}
+              </span>
+              ${currentProfile.role === 'coach' ? `<span class="text-[9px] text-zinc-400 font-mono font-bold">${totalVotes} Vote${totalVotes === 1 ? '' : 's'}</span>` : ''}
+            </div>
+            <div class="space-y-1.5">
+              ${optionsHtml}
+            </div>
+          </div>
+        `;
+      }
+
       const isCoach = currentProfile.role === 'coach';
       const comments = post.comments || [];
       const commentsListHtml = comments.map((c, idx) => {
@@ -1239,6 +1396,8 @@
           <h3 class="text-lg font-bold text-white leading-snug font-heading tracking-wide">${post.title}</h3>
           
           <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-line">${post.content}</p>
+
+          ${pollHtml}
 
           ${parsedImg ? `
             <div class="mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-44 cursor-pointer" onclick="openImageModal('${parsedImg}')">
@@ -1493,6 +1652,16 @@
       });
     }
 
+    function togglePollInputs() {
+      const isChecked = document.getElementById('enablePollCheckbox').checked;
+      const container = document.getElementById('pollInputsContainer');
+      if (isChecked) {
+        container.classList.remove('hidden');
+      } else {
+        container.classList.add('hidden');
+      }
+    }
+
     function setTargetMode(mode) {
       const allBtn = document.getElementById('targetModeAllBtn');
       const specificBtn = document.getElementById('targetModeSpecificBtn');
@@ -1548,6 +1717,12 @@
       selectedTargetPlayers = [];
       setTargetMode('all');
       renderModalCategories();
+
+      document.getElementById('enablePollCheckbox').checked = false;
+      document.getElementById('pollInputsContainer').classList.add('hidden');
+      document.getElementById('pollQuestion').value = '';
+      document.querySelectorAll('.poll-option-input').forEach(i => i.value = '');
+
       document.getElementById('modalTitle').innerText = "Create New Notice";
       document.getElementById('savePostBtn').innerText = "Publish";
       document.getElementById('newPostForm').reset();
@@ -1573,6 +1748,23 @@
         setTargetMode('all');
       }
 
+      /* POPULATE POLL DATA IF PRESENT */
+      if (post.poll && post.poll.options && post.poll.options.length >= 2) {
+        document.getElementById('enablePollCheckbox').checked = true;
+        document.getElementById('pollInputsContainer').classList.remove('hidden');
+        document.getElementById('pollQuestion').value = post.poll.question || '';
+        
+        const optionInputs = document.querySelectorAll('.poll-option-input');
+        optionInputs.forEach((inp, i) => {
+          inp.value = post.poll.options[i] || '';
+        });
+      } else {
+        document.getElementById('enablePollCheckbox').checked = false;
+        document.getElementById('pollInputsContainer').classList.add('hidden');
+        document.getElementById('pollQuestion').value = '';
+        document.querySelectorAll('.poll-option-input').forEach(i => i.value = '');
+      }
+
       document.getElementById('postUrgency').value = post.urgency || 'Normal';
       document.getElementById('postContent').value = post.content || '';
       document.getElementById('postWebLink').value = post.webLink || '';
@@ -1594,6 +1786,24 @@
       const catArray = [...selectedModalCategories];
       const targetArray = [...selectedTargetPlayers];
 
+      /* BUILD POLL OBJECT IF ENABLED */
+      let pollData = null;
+      if (document.getElementById('enablePollCheckbox').checked) {
+        const qText = document.getElementById('pollQuestion').value.trim();
+        const opts = Array.from(document.querySelectorAll('.poll-option-input'))
+          .map(inp => inp.value.trim())
+          .filter(Boolean);
+
+        if (qText && opts.length >= 2) {
+          const existingResponses = (editingPostId && posts.find(p => p.id === editingPostId)?.poll?.responses) || {};
+          pollData = {
+            question: qText,
+            options: opts,
+            responses: existingResponses
+          };
+        }
+      }
+
       if (editingPostId) {
         const post = posts.find(p => p.id === editingPostId);
         if (post) {
@@ -1605,6 +1815,7 @@
           post.docLink = document.getElementById('postDocLink').value;
           post.imgLink = document.getElementById('postImgLink').value;
           post.targetPlayers = targetArray;
+          post.poll = pollData;
           post.seenBy = [];
         }
         showToast('Notice updated!');
@@ -1621,7 +1832,8 @@
           date: new Date().toISOString().split('T')[0],
           seenBy: [],
           targetPlayers: targetArray,
-          comments: []
+          comments: [],
+          poll: pollData
         };
         posts.unshift(newPost);
         showToast('Notice published!');
@@ -1653,6 +1865,27 @@
       showToast('Notice deleted');
     }
 
+    /* REACTION MATRIX & POLL RESPONSE COMPLIANCE FUNCTIONS */
+    function switchComplianceTab(tabName) {
+      const seenBtn = document.getElementById('tabSeenBtn');
+      const pollsBtn = document.getElementById('tabPollsBtn');
+      const seenView = document.getElementById('complianceSeenView');
+      const pollsView = document.getElementById('compliancePollsView');
+
+      if (tabName === 'seen') {
+        seenBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-gold text-slate-950 shadow";
+        pollsBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-obsidian-surface text-zinc-400 border border-obsidian-border";
+        seenView.classList.remove('hidden');
+        pollsView.classList.add('hidden');
+      } else {
+        pollsBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-gold text-slate-950 shadow";
+        seenBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-obsidian-surface text-zinc-400 border border-obsidian-border";
+        pollsView.classList.remove('hidden');
+        seenView.classList.add('hidden');
+        populatePollDropdown();
+      }
+    }
+
     function openComplianceModal() {
       const tbody = document.getElementById('complianceTableBody');
       tbody.innerHTML = '';
@@ -1678,7 +1911,95 @@
         tbody.appendChild(tr);
       });
 
+      switchComplianceTab('seen');
       document.getElementById('complianceModal').classList.remove('hidden');
+    }
+
+    function populatePollDropdown() {
+      const select = document.getElementById('compliancePollSelect');
+      select.innerHTML = '';
+
+      const pollPosts = posts.filter(p => p.poll && p.poll.options && p.poll.options.length >= 2);
+
+      if (pollPosts.length === 0) {
+        select.innerHTML = '<option value="">No multiple choice posts created yet</option>';
+        renderPollComplianceTable();
+        return;
+      }
+
+      pollPosts.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.id;
+        opt.textContent = `${p.title} (${p.poll.question || 'Poll'})`;
+        select.appendChild(opt);
+      });
+
+      renderPollComplianceTable();
+    }
+
+    function renderPollComplianceTable() {
+      const pollPostId = document.getElementById('compliancePollSelect').value;
+      const summaryContainer = document.getElementById('pollSummaryContainer');
+      const responsesTable = document.getElementById('pollPlayerResponsesTable');
+
+      summaryContainer.innerHTML = '';
+      responsesTable.innerHTML = '';
+
+      const post = posts.find(p => p.id === pollPostId);
+
+      if (!post || !post.poll) {
+        summaryContainer.innerHTML = '<div class="text-xs text-zinc-500 italic">Select a post to view individual player choices.</div>';
+        return;
+      }
+
+      const poll = post.poll;
+      const responses = poll.responses || {};
+      const totalVotes = Object.keys(responses).length;
+
+      /* OPTION SUMMARY BARS */
+      summaryContainer.innerHTML = `
+        <div class="font-bold text-white text-xs font-heading tracking-wide uppercase">${poll.question || post.title}</div>
+        <div class="text-[10px] text-gold font-mono font-bold mb-2">${totalVotes} Player Response${totalVotes === 1 ? '' : 's'}</div>
+      `;
+
+      poll.options.forEach((optText, optIdx) => {
+        const votes = Object.values(responses).filter(v => v === optIdx).length;
+        const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+
+        const row = document.createElement('div');
+        row.className = "space-y-1";
+        row.innerHTML = `
+          <div class="flex justify-between text-[11px]">
+            <span class="text-zinc-300"><strong class="text-gold font-mono">${String.fromCharCode(65 + optIdx)}.</strong> ${optText}</span>
+            <span class="text-gold font-mono font-bold">${pct}% (${votes})</span>
+          </div>
+          <div class="w-full bg-obsidian-surface h-1.5 rounded-full overflow-hidden border border-obsidian-border">
+            <div class="bg-gold h-full" style="width: ${pct}%"></div>
+          </div>
+        `;
+        summaryContainer.appendChild(row);
+      });
+
+      /* INDIVIDUAL PLAYER CHOICES TABLE */
+      const targetList = (post.targetPlayers && post.targetPlayers.length > 0) ? post.targetPlayers : PLAYERS;
+
+      targetList.forEach(player => {
+        const choiceIdx = responses[player];
+        const hasVoted = choiceIdx !== undefined && choiceIdx !== null;
+        const choiceText = hasVoted ? `${String.fromCharCode(65 + choiceIdx)}. ${poll.options[choiceIdx] || 'Option'}` : 'Not Answered Yet';
+
+        const tr = document.createElement('tr');
+        tr.className = "hover:bg-obsidian-surface/60";
+        tr.innerHTML = `
+          <td class="p-2.5 font-semibold text-white">${player}</td>
+          <td class="p-2.5">
+            <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold ${hasVoted ? 'bg-amber-950/80 text-gold border border-gold/40' : 'bg-obsidian-surface text-zinc-500 border border-obsidian-border'} font-heading">
+              ${choiceText}
+            </span>
+          </td>
+        `;
+        responsesTable.appendChild(tr);
+      });
     }
 
     function closeComplianceModal() { document.getElementById('complianceModal').classList.add('hidden'); }
