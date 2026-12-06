@@ -68,15 +68,14 @@
       box-shadow: 0 0 25px rgba(239, 68, 68, 0.25), inset 0 0 15px rgba(239, 68, 68, 0.1) !important;
     }
 
+    /* ADAPTIVE FULL-CONTAINER FEED CARD MATCHING TOP BAR & BANNERS */
     .feed-card {
       width: 100%;
-      max-width: 560px;
       scroll-margin-top: 84px;
     }
 
     .portrait-card {
       width: 100%;
-      max-width: 480px;
       min-height: clamp(480px, 78vh, 620px);
       touch-action: pan-y;
       will-change: transform, opacity;
@@ -174,7 +173,7 @@
 
   <!-- TOP HEADER -->
   <header class="bg-obsidian-surface border-b border-obsidian-border/80 sticky top-0 z-30 shadow-2xl backdrop-blur-md bg-opacity-95 w-full m-0">
-    <div class="w-full max-w-4xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+    <div class="w-full max-w-4xl mx-auto px-2.5 sm:px-6 py-2.5 flex items-center justify-between gap-2">
       
       <!-- Team Logo & Title -->
       <div class="flex items-center gap-2.5">
@@ -224,7 +223,7 @@
   <main class="w-full max-w-4xl mx-auto px-2.5 sm:px-6 py-2.5 sm:py-4 flex-1 space-y-3.5 sm:space-y-4">
 
     <!-- NEXT GAME BANNER -->
-    <div id="nextGameBanner" class="bg-gradient-to-r from-obsidian-surface via-obsidian-card to-obsidian-surface border border-gold/30 rounded-2xl p-3.5 sm:p-5 shadow-2xl relative overflow-hidden">
+    <div id="nextGameBanner" class="w-full bg-gradient-to-r from-obsidian-surface via-obsidian-card to-obsidian-surface border border-gold/30 rounded-2xl p-3.5 sm:p-5 shadow-2xl relative overflow-hidden">
       <div class="absolute -right-8 -bottom-8 w-36 h-36 bg-gold/10 rounded-full blur-2xl pointer-events-none"></div>
       
       <div class="flex flex-col gap-2 relative z-10">
@@ -257,7 +256,7 @@
     </div>
 
     <!-- WRAPPING CATEGORY TAB BAR & SEARCH -->
-    <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 sm:p-3 shadow-xl space-y-2.5">
+    <div class="w-full bg-obsidian-card border border-obsidian-border rounded-2xl p-2.5 sm:p-3 shadow-xl space-y-2.5">
       
       <div class="flex flex-wrap items-center justify-between gap-2">
         <!-- Category Color Pills -->
@@ -290,7 +289,7 @@
     </div>
 
     <!-- MAIN DISPLAY AREA (VERTICAL SOCIAL FEED / CAROUSEL) -->
-    <div id="displayArea" class="flex flex-col items-center w-full pb-8">
+    <div id="displayArea" class="w-full pb-8">
       <div id="loadingSkeleton" class="feed-card bg-obsidian-card border border-obsidian-border rounded-3xl p-5 animate-pulse flex flex-col justify-between space-y-4">
         <div class="flex justify-between items-center">
           <div class="h-5 bg-obsidian-surface border border-obsidian-border rounded-full w-24"></div>
@@ -686,7 +685,6 @@
     let selectedTargetPlayers = [];
     let googleSheetUrl = localStorage.getItem('jlc_wolves_gsheet_url') || DEFAULT_GSHEET_URL;
 
-    /* OPTION 4: VERTICAL SOCIAL FEED AS DEFAULT */
     let viewMode = 'feed';
     let currentCarouselIndex = 0;
     let carouselDirection = 1;
@@ -1352,7 +1350,7 @@
 
       if (filtered.length === 0) {
         displayArea.innerHTML = `
-          <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-6 text-center space-y-1.5 max-w-xs w-full my-4">
+          <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-6 text-center space-y-1.5 w-full my-4">
             <svg class="w-8 h-8 text-zinc-600 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
             <div class="text-xs font-bold text-zinc-400 font-heading">${unseenOnly ? 'All caught up!' : 'No updates found'}</div>
             <div class="text-[11px] text-zinc-600">${unseenOnly ? 'You have read every notice.' : 'Try adjusting your filters'}</div>
@@ -1497,8 +1495,8 @@
       let peerSeenSummaryHtml = '';
       if (seenPlayers.length > 0) {
         const firstNames = seenPlayers.map(getPlayerFirstName);
-        const shown = firstNames.slice(0, 4).join(', ');
-        const extra = firstNames.length > 4 ? ` +${firstNames.length - 4} more` : '';
+        const shown = firstNames.slice(0, 5).join(', ');
+        const extra = firstNames.length > 5 ? ` +${firstNames.length - 5} more` : '';
         peerSeenSummaryHtml = `<div class="text-[10px] text-zinc-400 truncate">Seen by <span class="text-zinc-200 font-semibold">${shown}</span>${extra}</div>`;
       } else {
         peerSeenSummaryHtml = `<div class="text-[10px] text-zinc-500 italic">Be the first to mark as seen</div>`;
@@ -1780,7 +1778,7 @@
         : "p-4 sm:p-5 flex-1 overflow-y-auto space-y-3 custom-scrollbar";
 
       const imgContainerClass = isFeedMode
-        ? "mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-80 cursor-pointer"
+        ? "mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-[420px] cursor-pointer"
         : "mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-44 cursor-pointer";
 
       card.innerHTML = `
@@ -1867,7 +1865,7 @@
                 ${isAcknowledged ? '✓ Marked as Seen' : 'Mark as Seen'}
               </button>
             ` : `
-              <div class="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider truncate max-w-[140px]" title="${isTargeted ? 'Target: ' + targets.join(', ') : 'All Players'}">
+              <div class="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider truncate max-w-[200px]" title="${isTargeted ? 'Target: ' + targets.join(', ') : 'All Players'}">
                 ${isTargeted ? '🔒 ' + targets.join(', ') : (currentProfile.role === 'coach' ? 'Coach Mode' : 'Parent View')}
               </div>
             `}
@@ -1890,10 +1888,10 @@
       return card;
     }
 
-    /* OPTION 4: VERTICAL SOCIAL FEED STREAM */
+    /* VERTICAL SOCIAL FEED STREAM (FULL CONTAINER WIDTH) */
     function renderVerticalFeedView(container, filtered) {
       const feedStream = document.createElement('div');
-      feedStream.className = "flex flex-col items-center gap-4 sm:gap-5 w-full";
+      feedStream.className = "flex flex-col gap-4 sm:gap-5 w-full";
 
       filtered.forEach(post => {
         const cardElement = createPostCardElement(post, PLAYERS.length, true);
@@ -1901,7 +1899,7 @@
       });
 
       const endBanner = document.createElement('div');
-      endBanner.className = "text-center py-4 text-[11px] text-zinc-500 font-mono uppercase tracking-wider";
+      endBanner.className = "text-center py-4 text-[11px] text-zinc-500 font-mono uppercase tracking-wider w-full";
       endBanner.innerText = `— End of Feed (${filtered.length} post${filtered.length === 1 ? '' : 's'}) —`;
       feedStream.appendChild(endBanner);
 
@@ -1916,15 +1914,15 @@
       wrapper.className = "flex flex-col items-center gap-3 w-full";
 
       const carouselContainer = document.createElement('div');
-      carouselContainer.className = "flex items-center justify-center gap-2 w-full max-w-xl px-1";
+      carouselContainer.className = "flex items-center justify-between gap-2 w-full";
 
       const prevBtn = document.createElement('button');
       prevBtn.onclick = () => navigateCarousel(-1);
-      prevBtn.className = "bg-obsidian-surface active:bg-gold active:text-slate-950 text-zinc-300 w-7 h-9 rounded-xl border border-obsidian-border transition flex items-center justify-center font-bold text-xs shrink-0 shadow-lg";
+      prevBtn.className = "bg-obsidian-surface active:bg-gold active:text-slate-950 text-zinc-300 w-8 h-10 rounded-xl border border-obsidian-border transition flex items-center justify-center font-bold text-xs shrink-0 shadow-lg";
       prevBtn.innerHTML = `&#9664;`;
 
       const cardWrapper = document.createElement('div');
-      cardWrapper.className = "w-full flex justify-center";
+      cardWrapper.className = "flex-1 min-w-0";
 
       const cardElement = createPostCardElement(activePost, totalPlayers, false);
       
@@ -1977,7 +1975,7 @@
 
       const nextBtn = document.createElement('button');
       nextBtn.onclick = () => navigateCarousel(1);
-      nextBtn.className = "bg-obsidian-surface active:bg-gold active:text-slate-950 text-zinc-300 w-7 h-9 rounded-xl border border-obsidian-border transition flex items-center justify-center font-bold text-xs shrink-0 shadow-lg";
+      nextBtn.className = "bg-obsidian-surface active:bg-gold active:text-slate-950 text-zinc-300 w-8 h-10 rounded-xl border border-obsidian-border transition flex items-center justify-center font-bold text-xs shrink-0 shadow-lg";
       nextBtn.innerHTML = `&#9654;`;
 
       carouselContainer.appendChild(prevBtn);
