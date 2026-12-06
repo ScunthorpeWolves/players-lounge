@@ -90,6 +90,20 @@
     .card-slide-in-left {
       animation: slideInLeft 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+
+    /* COACH HOVER POPOVER TRANSITIONS */
+    .coach-hover-card {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(6px) scale(0.98);
+      transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+    }
+    .group:hover .coach-hover-card,
+    .group.hover-open .coach-hover-card {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col custom-scrollbar select-none m-0 p-0 w-full">
@@ -619,7 +633,29 @@
       loadData();
       openIdentityModal();
       setupKeyboardControls();
+      setupHoverTapDismiss();
     });
+
+    function setupHoverTapDismiss() {
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.coach-hover-trigger')) {
+          document.querySelectorAll('.coach-hover-trigger.hover-open').forEach(el => {
+            el.classList.remove('hover-open');
+          });
+        }
+      });
+    }
+
+    function toggleCoachHoverCard(el, event) {
+      if (event) event.stopPropagation();
+      const wasOpen = el.classList.contains('hover-open');
+      document.querySelectorAll('.coach-hover-trigger.hover-open').forEach(item => {
+        item.classList.remove('hover-open');
+      });
+      if (!wasOpen) {
+        el.classList.add('hover-open');
+      }
+    }
 
     function setupKeyboardControls() {
       document.addEventListener('keydown', (e) => {
@@ -1020,15 +1056,14 @@
     /* YOUTUBE FILM EMBED PARSER */
     function parseYouTubeEmbedUrl(url) {
       if (!url) return null;
-      const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
-      const match = url.match(regExp);
+      const trimmed = url.trim();
+      const match = trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
       if (!match) return null;
 
       const videoId = match[1];
       let startSeconds = 0;
 
-      // Extract optional timestamp (?t=90, ?t=1m30s, or ?start=90)
-      const timeMatch = url.match(/[?&](?:t|start)=([0-9hms]+)/i);
+      const timeMatch = trimmed.match(/[?&](?:t|start)=([0-9hms]+)/i);
       if (timeMatch) {
         const tVal = timeMatch[1];
         if (/^\d+$/.test(tVal)) {
@@ -1239,9 +1274,12 @@
     function createPostCardElement(post, totalPlayers) {
       const targets = post.targetPlayers || [];
       const isTargeted = targets.length > 0;
+      const audienceList = isTargeted ? targets : PLAYERS;
       
-      const effectiveTotalPlayers = isTargeted ? targets.length : totalPlayers;
-      const seenCount = post.seenBy ? post.seenBy.filter(p => !isTargeted || targets.includes(p)).length : 0;
+      const effectiveTotalPlayers = audienceList.length;
+      const seenPlayers = audienceList.filter(p => post.seenBy && post.seenBy.includes(p));
+      const unseenPlayers = audienceList.filter(p => !post.seenBy || !post.seenBy.includes(p));
+      const seenCount = seenPlayers.length;
       
       const isAcknowledged = currentProfile.role === 'player' && post.seenBy && post.seenBy.includes(currentProfile.name);
       const isUnseenByPlayer = currentProfile.role === 'player' && !isAcknowledged;
@@ -1310,6 +1348,14 @@
         const totalVotes = Object.keys(responses).length;
 
         const optionsHtml = post.poll.options.map((opt, optIdx) => {
+          const votersForOption = audienceList.filter(p => responses[p] === optIdx);
+          // Also include any voter who might not be in filtered audienceList just in case
+          Object.keys(responses).forEach(voter => {
+            if (responses[voter] === optIdx && !votersForOption.includes(voter)) {
+              votersForOption.push(voter);
+            }
+          });
+
           const optVotes = Object.values(responses).filter(v => v === optIdx).length;
           const pct = totalVotes > 0 ? Math.round((optVotes / totalVotes) * 100) : 0;
           const isSelected = playerResponse === optIdx;
@@ -1327,14 +1373,31 @@
               </button>
             `;
           } else if (currentProfile.role === 'coach') {
+            const voterPillsHtml = votersForOption.length > 0
+              ? votersForOption.map(v => `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-gold/15 text-gold border border-gold/40">${v}</span>`).join('')
+              : `<span class="text-[10px] text-zinc-500 italic">No players selected this option yet.</span>`;
+
             return `
-              <div class="w-full p-2.5 rounded-xl border border-obsidian-border bg-obsidian text-xs relative overflow-hidden flex items-center justify-between">
-                <div class="absolute left-0 top-0 bottom-0 bg-gold/15 pointer-events-none transition-all duration-500" style="width: ${pct}%"></div>
-                <span class="relative z-10 font-medium text-zinc-200 flex items-center gap-2">
-                  <span class="text-gold font-mono font-bold text-[10px]">${String.fromCharCode(65 + optIdx)}.</span>
-                  <span>${opt}</span>
-                </span>
-                <span class="relative z-10 text-[10px] font-mono font-bold text-gold">${pct}% (${optVotes})</span>
+              <div onclick="toggleCoachHoverCard(this, event)" class="group coach-hover-trigger relative w-full cursor-pointer">
+                <div class="w-full p-2.5 rounded-xl border border-obsidian-border group-hover:border-gold/60 bg-obsidian text-xs relative overflow-hidden flex items-center justify-between transition">
+                  <div class="absolute left-0 top-0 bottom-0 bg-gold/15 pointer-events-none transition-all duration-500" style="width: ${pct}%"></div>
+                  <span class="relative z-10 font-medium text-zinc-200 flex items-center gap-2">
+                    <span class="text-gold font-mono font-bold text-[10px]">${String.fromCharCode(65 + optIdx)}.</span>
+                    <span>${opt}</span>
+                  </span>
+                  <span class="relative z-10 text-[10px] font-mono font-bold text-gold">${pct}% (${optVotes})</span>
+                </div>
+
+                <!-- COACH HOVER CARD FOR POLL OPTION -->
+                <div class="coach-hover-card absolute left-0 right-0 bottom-full mb-1.5 z-40 bg-obsidian-surface/95 backdrop-blur-md border border-gold/70 rounded-2xl p-3 shadow-2xl pointer-events-none">
+                  <div class="flex items-center justify-between border-b border-obsidian-border pb-1.5 mb-2">
+                    <span class="text-[10px] font-bold text-gold uppercase tracking-wider font-heading">Option ${String.fromCharCode(65 + optIdx)} Voters</span>
+                    <span class="text-[10px] font-mono font-bold text-zinc-300">${votersForOption.length} player${votersForOption.length === 1 ? '' : 's'}</span>
+                  </div>
+                  <div class="flex flex-wrap gap-1 max-h-32 overflow-y-auto">
+                    ${voterPillsHtml}
+                  </div>
+                </div>
               </div>
             `;
           } else {
@@ -1418,15 +1481,48 @@
         </div>
       `;
 
+      /* COACH SEEN-STATUS HOVER CARD HTML */
+      const coachSeenHoverCardHtml = isCoach ? `
+        <div class="coach-hover-card absolute left-0 right-0 bottom-full mb-2 z-40 bg-obsidian-surface/95 backdrop-blur-md border border-gold/70 rounded-2xl p-3.5 shadow-2xl pointer-events-none space-y-2.5">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold text-emerald-400 uppercase tracking-wider font-heading flex items-center gap-1">
+                <span>✓ Marked as Seen</span>
+              </span>
+              <span class="text-[10px] font-mono font-bold text-emerald-400">${seenPlayers.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+              ${seenPlayers.length > 0 
+                ? seenPlayers.map(p => `<span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-950/90 text-emerald-300 border border-emerald-800/80">${p}</span>`).join('')
+                : `<span class="text-[10px] text-zinc-500 italic">None yet</span>`
+              }
+            </div>
+          </div>
+
+          <div class="border-t border-obsidian-border pt-2">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[10px] font-bold text-zinc-400 uppercase tracking-wider font-heading">Not Seen Yet</span>
+              <span class="text-[10px] font-mono font-bold text-zinc-400">${unseenPlayers.length}</span>
+            </div>
+            <div class="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+              ${unseenPlayers.length > 0 
+                ? unseenPlayers.map(p => `<span class="px-2 py-0.5 rounded-md text-[10px] font-medium bg-obsidian text-zinc-400 border border-obsidian-border">${p}</span>`).join('')
+                : `<span class="text-[10px] text-emerald-400 font-semibold">All players have seen this!</span>`
+              }
+            </div>
+          </div>
+        </div>
+      ` : '';
+
       const card = document.createElement('div');
-      const baseClasses = "portrait-card bg-obsidian-card border rounded-3xl shadow-2xl flex flex-col justify-between overflow-hidden relative";
+      const baseClasses = "portrait-card bg-obsidian-card border rounded-3xl shadow-2xl flex flex-col justify-between relative";
 
       card.className = `${baseClasses} ${borderGlowClass}`;
 
       card.innerHTML = `
-        ${urgencyStrip}
+        ${urgencyStrip ? `<div class="rounded-t-3xl overflow-hidden shrink-0">${urgencyStrip}</div>` : ''}
 
-        <div class="p-3.5 border-b border-obsidian-border/80 bg-obsidian/60 flex items-center justify-between gap-2 shrink-0">
+        <div class="p-3.5 border-b border-obsidian-border/80 bg-obsidian/60 flex items-center justify-between gap-2 shrink-0 ${!urgencyStrip ? 'rounded-t-3xl' : ''}">
           <div class="flex items-center gap-1.5 flex-wrap">
             ${catBadgesHtml}
             ${targetedBadgeHtml}
@@ -1482,14 +1578,18 @@
           ${commentsSectionHtml}
         </div>
 
-        <div class="p-4 border-t border-obsidian-border/80 bg-obsidian/80 space-y-2.5 shrink-0">
+        <div class="p-4 border-t border-obsidian-border/80 bg-obsidian/80 space-y-2.5 shrink-0 rounded-b-3xl">
           
-          <div class="space-y-1">
+          <div ${isCoach ? 'onclick="toggleCoachHoverCard(this, event)"' : ''} class="${isCoach ? 'group coach-hover-trigger cursor-pointer' : ''} relative space-y-1">
+            ${coachSeenHoverCardHtml}
             <div class="flex justify-between text-[10px] font-semibold text-zinc-400">
-              <span>Seen Status</span>
+              <span class="flex items-center gap-1">
+                <span>Seen Status</span>
+                ${isCoach ? '<span class="text-[9px] text-gold/80 font-mono">(hover)</span>' : ''}
+              </span>
               <span class="text-gold font-mono font-bold">${seenCount} / ${effectiveTotalPlayers} ${isTargeted ? 'Targeted' : 'Players'}</span>
             </div>
-            <div class="w-full bg-obsidian rounded-full h-1.5 overflow-hidden border border-obsidian-border">
+            <div class="w-full bg-obsidian rounded-full h-1.5 overflow-hidden border border-obsidian-border ${isCoach ? 'group-hover:border-gold/70 transition' : ''}">
               <div class="bg-gold h-full transition-all duration-500" style="width: ${(seenCount / effectiveTotalPlayers) * 100}%"></div>
             </div>
           </div>
@@ -1662,14 +1762,12 @@
       
       document.querySelectorAll('.filter-btn').forEach(btn => {
         btn.classList.remove('bg-gold', 'text-slate-950', 'shadow-md');
-        btn.classList.add('bg-obsidian-surface');
+        btn.classList.add('bg-obsidian-surface', 'text-zinc-400', 'border', 'border-obsidian-border');
       });
 
       const activeBtn = document.getElementById(`filter-${cat}`);
-      if (activeBtn) {
-        activeBtn.classList.remove('bg-obsidian-surface');
-        activeBtn.classList.add('bg-gold', 'text-slate-950', 'shadow-md');
-      }
+      activeBtn.classList.remove('bg-obsidian-surface', 'text-zinc-400', 'border', 'border-obsidian-border');
+      activeBtn.classList.add('bg-gold', 'text-slate-950', 'shadow-md');
 
       renderPosts();
     }
@@ -1678,10 +1776,40 @@
       unseenOnly = !unseenOnly;
       currentCarouselIndex = 0;
       const btn = document.getElementById('unseenOnlyBtn');
-      btn.className = unseenOnly 
-        ? "bg-gold text-slate-950 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition h-10 uppercase tracking-wider font-heading"
-        : "bg-obsidian-surface border border-obsidian-border text-zinc-400 px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition h-10 uppercase tracking-wider font-heading";
+      if (unseenOnly) {
+        btn.classList.add('bg-gold', 'text-slate-950', 'border-gold');
+        btn.classList.remove('bg-obsidian-surface', 'text-zinc-400');
+      } else {
+        btn.classList.remove('bg-gold', 'text-slate-950', 'border-gold');
+        btn.classList.add('bg-obsidian-surface', 'text-zinc-400');
+      }
       renderPosts();
+    }
+
+    function openCoachPanel() {
+      if (currentProfile.role !== 'coach') return;
+      document.getElementById('coachModal').classList.remove('hidden');
+    }
+    function closeCoachPanel() { document.getElementById('coachModal').classList.add('hidden'); }
+
+    function togglePollInputs() {
+      const enabled = document.getElementById('enablePollCheckbox').checked;
+      const container = document.getElementById('pollInputsContainer');
+      if (enabled) container.classList.remove('hidden');
+      else container.classList.add('hidden');
+    }
+
+    function updateModalCategoryPills() {
+      VALID_CATEGORIES.forEach(cat => {
+        const btn = document.getElementById(`catBtn-${cat}`);
+        if (!btn) return;
+        const isSelected = selectedModalCategories.includes(cat);
+        if (isSelected) {
+          btn.className = "modal-cat-btn px-3 py-1.5 rounded-xl text-xs font-extrabold border border-gold bg-gold text-slate-950 shadow font-heading transition";
+        } else {
+          btn.className = "modal-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-obsidian-border bg-obsidian-surface text-zinc-400 font-heading transition";
+        }
+      });
     }
 
     function toggleModalCategory(cat) {
@@ -1690,102 +1818,68 @@
         if (selectedModalCategories.length > 1) {
           selectedModalCategories.splice(idx, 1);
         } else {
-          showToast('Select at least one topic');
+          showToast('At least one topic is required');
         }
       } else {
         selectedModalCategories.push(cat);
       }
-      renderModalCategories();
-    }
-
-    function renderModalCategories() {
-      VALID_CATEGORIES.forEach(cat => {
-        const btn = document.getElementById(`catBtn-${cat}`);
-        if (btn) {
-          if (selectedModalCategories.includes(cat)) {
-            btn.className = `modal-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold border ${getCategoryBadgeClass(cat)} transition shadow-md font-heading`;
-          } else {
-            btn.className = "modal-cat-btn px-3 py-1.5 rounded-xl text-xs font-bold border border-obsidian-border bg-obsidian-surface text-zinc-400 transition font-heading";
-          }
-        }
-      });
-    }
-
-    function togglePollInputs() {
-      const isChecked = document.getElementById('enablePollCheckbox').checked;
-      const container = document.getElementById('pollInputsContainer');
-      if (isChecked) {
-        container.classList.remove('hidden');
-      } else {
-        container.classList.add('hidden');
-      }
+      updateModalCategoryPills();
     }
 
     function setTargetMode(mode) {
       const allBtn = document.getElementById('targetModeAllBtn');
-      const specificBtn = document.getElementById('targetModeSpecificBtn');
+      const specBtn = document.getElementById('targetModeSpecificBtn');
       const container = document.getElementById('targetPlayersContainer');
 
       if (mode === 'all') {
         selectedTargetPlayers = [];
         allBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition bg-gold text-slate-950 font-heading";
-        specificBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition text-zinc-400 font-heading";
+        specBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition text-zinc-400 font-heading";
         container.classList.add('hidden');
       } else {
+        specBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition bg-gold text-slate-950 font-heading";
         allBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition text-zinc-400 font-heading";
-        specificBtn.className = "px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase transition bg-indigo-600 text-white font-heading";
         container.classList.remove('hidden');
         renderPlayerPills();
       }
     }
 
+    function renderPlayerPills() {
+      const grid = document.getElementById('playerPillsGrid');
+      grid.innerHTML = PLAYERS.map(p => {
+        const isSel = selectedTargetPlayers.includes(p);
+        return `
+          <button type="button" onclick="toggleTargetPlayer('${p}')" class="px-2.5 py-1 rounded-lg text-[10px] font-bold border transition ${isSel ? 'bg-indigo-600 text-white border-indigo-400 shadow' : 'bg-obsidian-surface text-zinc-400 border-obsidian-border hover:border-zinc-500'}">
+            ${p}
+          </button>
+        `;
+      }).join('');
+    }
+
     function toggleTargetPlayer(playerName) {
       const idx = selectedTargetPlayers.indexOf(playerName);
-      if (idx > -1) {
-        selectedTargetPlayers.splice(idx, 1);
-      } else {
-        selectedTargetPlayers.push(playerName);
-      }
+      if (idx > -1) selectedTargetPlayers.splice(idx, 1);
+      else selectedTargetPlayers.push(playerName);
       renderPlayerPills();
     }
 
-    function renderPlayerPills() {
-      const grid = document.getElementById('playerPillsGrid');
-      if (!grid) return;
-      grid.innerHTML = '';
-
-      PLAYERS.forEach(player => {
-        const isSelected = selectedTargetPlayers.includes(player);
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.onclick = () => toggleTargetPlayer(player);
-        pill.className = isSelected
-          ? "px-2.5 py-1 rounded-xl text-[10px] font-bold border bg-indigo-900/80 text-indigo-200 border-indigo-500 transition shadow-sm font-heading"
-          : "px-2.5 py-1 rounded-xl text-[10px] font-semibold border bg-obsidian-surface text-zinc-400 border-obsidian-border hover:border-zinc-700 transition font-heading";
-        pill.innerText = player;
-        grid.appendChild(pill);
-      });
-    }
-
-    function openCoachPanel() { document.getElementById('coachModal').classList.remove('hidden'); }
-    function closeCoachPanel() { document.getElementById('coachModal').classList.add('hidden'); }
-    
-    function openNewPostModal() { 
+    function openNewPostModal() {
+      closeCoachPanel();
       editingPostId = null;
       selectedModalCategories = ['General'];
       selectedTargetPlayers = [];
-      setTargetMode('all');
-      renderModalCategories();
+      document.getElementById('modalTitle').innerText = 'Create New Notice';
+      document.getElementById('savePostBtn').innerText = 'Publish';
+      document.getElementById('newPostForm').reset();
 
       document.getElementById('enablePollCheckbox').checked = false;
       document.getElementById('pollInputsContainer').classList.add('hidden');
       document.getElementById('pollQuestion').value = '';
-      document.querySelectorAll('.poll-option-input').forEach(i => i.value = '');
+      document.querySelectorAll('.poll-option-input').forEach(inp => inp.value = '');
 
-      document.getElementById('modalTitle').innerText = "Create New Notice";
-      document.getElementById('savePostBtn').innerText = "Publish";
-      document.getElementById('newPostForm').reset();
-      document.getElementById('newPostModal').classList.remove('hidden'); 
+      updateModalCategoryPills();
+      setTargetMode('all');
+      document.getElementById('newPostModal').classList.remove('hidden');
     }
 
     function openEditPostModal(postId) {
@@ -1793,122 +1887,134 @@
       if (!post) return;
 
       editingPostId = postId;
-      document.getElementById('modalTitle').innerText = "Edit Notice";
-      document.getElementById('savePostBtn').innerText = "Save & Reset Reactions";
+      selectedModalCategories = [...getCategoryArray(post.category)];
+      selectedTargetPlayers = [...(post.targetPlayers || [])];
 
-      document.getElementById('postTitle').value = post.title || '';
-      selectedModalCategories = getCategoryArray(post.category);
-      renderModalCategories();
+      document.getElementById('modalTitle').innerText = 'Edit Team Notice';
+      document.getElementById('savePostBtn').innerText = 'Update Notice';
 
-      selectedTargetPlayers = Array.isArray(post.targetPlayers) ? [...post.targetPlayers] : [];
+      document.getElementById('postTitle').value = post.title;
+      document.getElementById('postUrgency').value = post.urgency;
+      document.getElementById('postContent').value = post.content;
+      document.getElementById('postWebLink').value = post.webLink || '';
+      document.getElementById('postDocLink').value = post.docLink || '';
+      document.getElementById('postImgLink').value = post.imgLink || '';
+
+      const pollChk = document.getElementById('enablePollCheckbox');
+      const optInputs = document.querySelectorAll('.poll-option-input');
+      optInputs.forEach(inp => inp.value = '');
+
+      if (post.poll && post.poll.options && post.poll.options.length > 0) {
+        pollChk.checked = true;
+        document.getElementById('pollInputsContainer').classList.remove('hidden');
+        document.getElementById('pollQuestion').value = post.poll.question || '';
+        post.poll.options.forEach((optVal, i) => {
+          if (optInputs[i]) optInputs[i].value = optVal;
+        });
+      } else {
+        pollChk.checked = false;
+        document.getElementById('pollInputsContainer').classList.add('hidden');
+        document.getElementById('pollQuestion').value = '';
+      }
+
+      updateModalCategoryPills();
       if (selectedTargetPlayers.length > 0) {
         setTargetMode('specific');
       } else {
         setTargetMode('all');
       }
 
-      /* POPULATE POLL DATA IF PRESENT */
-      if (post.poll && post.poll.options && post.poll.options.length >= 2) {
-        document.getElementById('enablePollCheckbox').checked = true;
-        document.getElementById('pollInputsContainer').classList.remove('hidden');
-        document.getElementById('pollQuestion').value = post.poll.question || '';
-        
-        const optionInputs = document.querySelectorAll('.poll-option-input');
-        optionInputs.forEach((inp, i) => {
-          inp.value = post.poll.options[i] || '';
-        });
-      } else {
-        document.getElementById('enablePollCheckbox').checked = false;
-        document.getElementById('pollInputsContainer').classList.add('hidden');
-        document.getElementById('pollQuestion').value = '';
-        document.querySelectorAll('.poll-option-input').forEach(i => i.value = '');
-      }
-
-      document.getElementById('postUrgency').value = post.urgency || 'Normal';
-      document.getElementById('postContent').value = post.content || '';
-      document.getElementById('postWebLink').value = post.webLink || '';
-      document.getElementById('postDocLink').value = post.docLink || '';
-      document.getElementById('postImgLink').value = post.imgLink || '';
-
       document.getElementById('newPostModal').classList.remove('hidden');
     }
 
-    function closeNewPostModal() { 
+    function closeNewPostModal() {
+      document.getElementById('newPostModal').classList.add('hidden');
       editingPostId = null;
-      document.getElementById('newPostForm').reset();
-      document.getElementById('newPostModal').classList.add('hidden'); 
     }
 
     function handleSavePost(e) {
       e.preventDefault();
-      
-      const catArray = [...selectedModalCategories];
-      const targetArray = [...selectedTargetPlayers];
+      if (currentProfile.role !== 'coach') return;
 
-      /* BUILD POLL OBJECT IF ENABLED */
+      const title = document.getElementById('postTitle').value;
+      const urgency = document.getElementById('postUrgency').value;
+      const content = document.getElementById('postContent').value;
+      const webLink = document.getElementById('postWebLink').value;
+      const docLink = document.getElementById('postDocLink').value;
+      const imgLink = document.getElementById('postImgLink').value;
+
       let pollData = null;
       if (document.getElementById('enablePollCheckbox').checked) {
-        const qText = document.getElementById('pollQuestion').value.trim();
+        const q = document.getElementById('pollQuestion').value.trim();
         const opts = Array.from(document.querySelectorAll('.poll-option-input'))
           .map(inp => inp.value.trim())
           .filter(Boolean);
 
-        if (qText && opts.length >= 2) {
-          const existingResponses = (editingPostId && posts.find(p => p.id === editingPostId)?.poll?.responses) || {};
-          pollData = {
-            question: qText,
-            options: opts,
-            responses: existingResponses
-          };
+        if (opts.length < 2) {
+          return showToast('Please enter at least 2 options for the question.');
         }
+
+        let existingResponses = {};
+        if (editingPostId) {
+          const oldPost = posts.find(p => p.id === editingPostId);
+          if (oldPost && oldPost.poll && oldPost.poll.responses) {
+            existingResponses = oldPost.poll.responses;
+          }
+        }
+
+        pollData = {
+          question: q || 'Multiple Choice Question',
+          options: opts,
+          responses: existingResponses
+        };
       }
 
       if (editingPostId) {
-        const post = posts.find(p => p.id === editingPostId);
-        if (post) {
-          post.title = document.getElementById('postTitle').value;
-          post.category = catArray;
-          post.urgency = document.getElementById('postUrgency').value;
-          post.content = document.getElementById('postContent').value;
-          post.webLink = document.getElementById('postWebLink').value;
-          post.docLink = document.getElementById('postDocLink').value;
-          post.imgLink = document.getElementById('postImgLink').value;
-          post.targetPlayers = targetArray;
-          post.poll = pollData;
-          post.seenBy = [];
+        const postIndex = posts.findIndex(p => p.id === editingPostId);
+        if (postIndex > -1) {
+          posts[postIndex] = {
+            ...posts[postIndex],
+            title,
+            category: [...selectedModalCategories],
+            urgency,
+            content,
+            webLink,
+            docLink,
+            imgLink,
+            targetPlayers: [...selectedTargetPlayers],
+            poll: pollData
+          };
+          showToast('Notice updated!');
         }
-        showToast('Notice updated!');
       } else {
         const newPost = {
-          id: 'post-' + Date.now(),
-          title: document.getElementById('postTitle').value,
-          category: catArray,
-          urgency: document.getElementById('postUrgency').value,
-          content: document.getElementById('postContent').value,
-          webLink: document.getElementById('postWebLink').value,
-          docLink: document.getElementById('postDocLink').value,
-          imgLink: document.getElementById('postImgLink').value,
+          id: "post-" + Date.now(),
+          title,
+          category: [...selectedModalCategories],
+          urgency,
+          content,
+          webLink,
+          docLink,
+          imgLink,
           date: new Date().toISOString().split('T')[0],
           seenBy: [],
-          targetPlayers: targetArray,
+          targetPlayers: [...selectedTargetPlayers],
           comments: [],
           poll: pollData
         };
         posts.unshift(newPost);
+        currentCarouselIndex = 0;
         showToast('Notice published!');
       }
 
       saveData();
       closeNewPostModal();
-      closeCoachPanel();
     }
 
-    function confirmDeletePost(id) {
-      postToDeleteId = id;
-      const modal = document.getElementById('deleteConfirmModal');
-      const confirmBtn = document.getElementById('confirmDeleteBtn');
-      confirmBtn.onclick = () => { executeDeletePost(); };
-      modal.classList.remove('hidden');
+    function confirmDeletePost(postId) {
+      if (currentProfile.role !== 'coach') return;
+      postToDeleteId = postId;
+      document.getElementById('deleteConfirmModal').classList.remove('hidden');
     }
 
     function closeDeleteModal() {
@@ -1916,22 +2022,21 @@
       document.getElementById('deleteConfirmModal').classList.add('hidden');
     }
 
-    function executeDeletePost() {
-      if (!postToDeleteId) return;
+    document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+      if (!postToDeleteId || currentProfile.role !== 'coach') return;
       posts = posts.filter(p => p.id !== postToDeleteId);
       saveData();
       closeDeleteModal();
-      showToast('Notice deleted');
-    }
+      showToast('Notice deleted!');
+    });
 
-    /* REACTION MATRIX & POLL RESPONSE COMPLIANCE FUNCTIONS */
-    function switchComplianceTab(tabName) {
+    function switchComplianceTab(tab) {
       const seenBtn = document.getElementById('tabSeenBtn');
       const pollsBtn = document.getElementById('tabPollsBtn');
       const seenView = document.getElementById('complianceSeenView');
       const pollsView = document.getElementById('compliancePollsView');
 
-      if (tabName === 'seen') {
+      if (tab === 'seen') {
         seenBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-gold text-slate-950 shadow";
         pollsBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-obsidian-surface text-zinc-400 border border-obsidian-border";
         seenView.classList.remove('hidden');
@@ -1941,55 +2046,26 @@
         seenBtn.className = "px-3 py-1.5 rounded-xl text-xs font-bold font-heading uppercase tracking-wider bg-obsidian-surface text-zinc-400 border border-obsidian-border";
         pollsView.classList.remove('hidden');
         seenView.classList.add('hidden');
-        populatePollDropdown();
+        populateCompliancePollsDropdown();
       }
     }
 
-    function openComplianceModal() {
-      const tbody = document.getElementById('complianceTableBody');
-      tbody.innerHTML = '';
-
-      PLAYERS.forEach(player => {
-        const relevantPosts = posts.filter(p => !p.targetPlayers || p.targetPlayers.length === 0 || p.targetPlayers.includes(player));
-        const total = relevantPosts.length;
-        const seen = relevantPosts.filter(p => p.seenBy && p.seenBy.includes(player)).length;
-        const pct = total > 0 ? Math.round((seen / total) * 100) : 100;
-
-        const tr = document.createElement('tr');
-        tr.className = "hover:bg-obsidian-surface/60";
-        tr.innerHTML = `
-          <td class="p-2.5 font-semibold text-white">${player}</td>
-          <td class="p-2.5 text-center">${seen}/${total}</td>
-          <td class="p-2.5 text-center font-mono font-bold text-gold">${pct}%</td>
-          <td class="p-2.5">
-            <span class="px-2 py-0.5 rounded text-[9px] font-bold ${pct >= 80 ? 'bg-emerald-950 text-emerald-400' : 'bg-amber-950 text-amber-400'} font-heading">
-              ${pct >= 80 ? 'OK' : 'Pending'}
-            </span>
-          </td>
-        `;
-        tbody.appendChild(tr);
-      });
-
-      switchComplianceTab('seen');
-      document.getElementById('complianceModal').classList.remove('hidden');
-    }
-
-    function populatePollDropdown() {
+    function populateCompliancePollsDropdown() {
       const select = document.getElementById('compliancePollSelect');
+      const pollPosts = posts.filter(p => p.poll && p.poll.options && p.poll.options.length > 0);
+      
       select.innerHTML = '';
-
-      const pollPosts = posts.filter(p => p.poll && p.poll.options && p.poll.options.length >= 2);
-
       if (pollPosts.length === 0) {
-        select.innerHTML = '<option value="">No multiple choice posts created yet</option>';
-        renderPollComplianceTable();
+        select.innerHTML = '<option value="">No multiple choice polls created yet</option>';
+        document.getElementById('pollSummaryContainer').innerHTML = '<div class="text-zinc-500 italic text-center py-2">Create a post with a Multiple Choice Question to see breakdown here.</div>';
+        document.getElementById('pollPlayerResponsesTable').innerHTML = '';
         return;
       }
 
       pollPosts.forEach(p => {
         const opt = document.createElement('option');
         opt.value = p.id;
-        opt.textContent = `${p.title} (${p.poll.question || 'Poll'})`;
+        opt.textContent = `${p.title} — ${p.poll.question}`;
         select.appendChild(opt);
       });
 
@@ -1997,76 +2073,86 @@
     }
 
     function renderPollComplianceTable() {
-      const pollPostId = document.getElementById('compliancePollSelect').value;
-      const summaryContainer = document.getElementById('pollSummaryContainer');
-      const responsesTable = document.getElementById('pollPlayerResponsesTable');
+      const postId = document.getElementById('compliancePollSelect').value;
+      const post = posts.find(p => p.id === postId);
+      const summaryCont = document.getElementById('pollSummaryContainer');
+      const tableBody = document.getElementById('pollPlayerResponsesTable');
 
-      summaryContainer.innerHTML = '';
-      responsesTable.innerHTML = '';
+      if (!post || !post.poll) return;
 
-      const post = posts.find(p => p.id === pollPostId);
-
-      if (!post || !post.poll) {
-        summaryContainer.innerHTML = '<div class="text-xs text-zinc-500 italic">Select a post to view individual player choices.</div>';
-        return;
-      }
-
-      const poll = post.poll;
-      const responses = poll.responses || {};
+      const responses = post.poll.responses || {};
       const totalVotes = Object.keys(responses).length;
 
-      /* OPTION SUMMARY BARS */
-      summaryContainer.innerHTML = `
-        <div class="font-bold text-white text-xs font-heading tracking-wide uppercase">${poll.question || post.title}</div>
-        <div class="text-[10px] text-gold font-mono font-bold mb-2">${totalVotes} Player Response${totalVotes === 1 ? '' : 's'}</div>
+      summaryCont.innerHTML = `
+        <div class="font-bold text-white text-xs mb-2 font-heading">${post.poll.question}</div>
+        <div class="space-y-1.5">
+          ${post.poll.options.map((opt, idx) => {
+            const count = Object.values(responses).filter(v => v === idx).length;
+            const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+            return `
+              <div class="flex items-center justify-between text-[11px] bg-obsidian-surface px-3 py-1.5 rounded-xl border border-obsidian-border">
+                <span class="font-medium text-zinc-200"><strong class="text-gold mr-1">${String.fromCharCode(65 + idx)}.</strong> ${opt}</span>
+                <span class="font-mono font-bold text-gold">${pct}% (${count})</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
       `;
 
-      poll.options.forEach((optText, optIdx) => {
-        const votes = Object.values(responses).filter(v => v === optIdx).length;
-        const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 100) : 0;
+      const relevantPlayers = (post.targetPlayers && post.targetPlayers.length > 0) ? post.targetPlayers : PLAYERS;
 
-        const row = document.createElement('div');
-        row.className = "space-y-1";
-        row.innerHTML = `
-          <div class="flex justify-between text-[11px]">
-            <span class="text-zinc-300"><strong class="text-gold font-mono">${String.fromCharCode(65 + optIdx)}.</strong> ${optText}</span>
-            <span class="text-gold font-mono font-bold">${pct}% (${votes})</span>
-          </div>
-          <div class="w-full bg-obsidian-surface h-1.5 rounded-full overflow-hidden border border-obsidian-border">
-            <div class="bg-gold h-full" style="width: ${pct}%"></div>
-          </div>
+      tableBody.innerHTML = relevantPlayers.map(playerName => {
+        const respIdx = responses[playerName];
+        const hasVoted = respIdx !== undefined && post.poll.options[respIdx] !== undefined;
+
+        return `
+          <tr class="hover:bg-obsidian/60 transition">
+            <td class="p-2.5 font-bold text-white">${playerName}</td>
+            <td class="p-2.5">
+              ${hasVoted 
+                ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">${String.fromCharCode(65 + respIdx)}. ${post.poll.options[respIdx]}</span>`
+                : `<span class="text-zinc-500 italic">No response yet</span>`
+              }
+            </td>
+          </tr>
         `;
-        summaryContainer.appendChild(row);
-      });
+      }).join('');
+    }
 
-      /* INDIVIDUAL PLAYER CHOICES TABLE */
-      const targetList = (post.targetPlayers && post.targetPlayers.length > 0) ? post.targetPlayers : PLAYERS;
+    function openComplianceModal() {
+      closeCoachPanel();
+      switchComplianceTab('seen');
+      const tbody = document.getElementById('complianceTableBody');
+      tbody.innerHTML = '';
 
-      targetList.forEach(player => {
-        const choiceIdx = responses[player];
-        const hasVoted = choiceIdx !== undefined && choiceIdx !== null;
-        const choiceText = hasVoted ? `${String.fromCharCode(65 + choiceIdx)}. ${poll.options[choiceIdx] || 'Option'}` : 'Not Answered Yet';
+      PLAYERS.forEach(player => {
+        const relevantPosts = posts.filter(p => !p.targetPlayers || p.targetPlayers.length === 0 || p.targetPlayers.includes(player));
+        const total = relevantPosts.length;
+        const count = relevantPosts.filter(p => p.seenBy && p.seenBy.includes(player)).length;
+        const pct = total > 0 ? Math.round((count / total) * 100) : 100;
+
+        let statusBadge = '<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-red-950 text-red-400 border border-red-900 font-heading">Behind</span>';
+        if (pct === 100) statusBadge = '<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-900 font-heading">All Seen</span>';
+        else if (pct >= 50) statusBadge = '<span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-950 text-amber-400 border border-amber-900 font-heading">Partial</span>';
 
         const tr = document.createElement('tr');
-        tr.className = "hover:bg-obsidian-surface/60";
+        tr.className = "hover:bg-obsidian/60 transition";
         tr.innerHTML = `
-          <td class="p-2.5 font-semibold text-white">${player}</td>
-          <td class="p-2.5">
-            <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold ${hasVoted ? 'bg-amber-950/80 text-gold border border-gold/40' : 'bg-obsidian-surface text-zinc-500 border border-obsidian-border'} font-heading">
-              ${choiceText}
-            </span>
-          </td>
+          <td class="p-2.5 font-bold text-white">${player}</td>
+          <td class="p-2.5 text-center font-mono text-zinc-400">${count} / ${total}</td>
+          <td class="p-2.5 text-center font-bold ${pct === 100 ? 'text-emerald-400' : 'text-gold'}">${pct}%</td>
+          <td class="p-2.5">${statusBadge}</td>
         `;
-        responsesTable.appendChild(tr);
+        tbody.appendChild(tr);
       });
+
+      document.getElementById('complianceModal').classList.remove('hidden');
     }
 
     function closeComplianceModal() { document.getElementById('complianceModal').classList.add('hidden'); }
-    function openImageModal(src) {
-      document.getElementById('imagePreviewImg').src = src;
-      document.getElementById('imagePreviewModal').classList.remove('hidden');
-    }
+    function openImageModal(src) { document.getElementById('imagePreviewImg').src = src; document.getElementById('imagePreviewModal').classList.remove('hidden'); }
     function closeImageModal() { document.getElementById('imagePreviewModal').classList.add('hidden'); }
   </script>
+
 </body>
 </html>
