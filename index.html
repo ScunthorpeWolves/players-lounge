@@ -70,7 +70,7 @@
     .portrait-card {
       width: 100%;
       max-width: 480px;
-      min-height: clamp(480px, 78vh, 600px);
+      min-height: clamp(480px, 78vh, 620px);
       touch-action: pan-y;
       will-change: transform, opacity;
     }
@@ -212,8 +212,9 @@
         <div class="flex items-center gap-2 w-full md:w-auto">
           <input type="text" id="searchInput" oninput="renderPosts()" placeholder="Search Lounge notices..." class="w-full md:w-64 bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none focus:border-gold h-10">
           
-          <button id="unseenOnlyBtn" onclick="toggleUnseenOnly()" class="bg-obsidian-surface border border-obsidian-border text-zinc-400 px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider whitespace-nowrap transition h-10 font-heading">
-            Unseen
+          <button id="unseenOnlyBtn" onclick="toggleUnseenOnly()" class="bg-obsidian-surface border border-obsidian-border text-zinc-400 px-3.5 py-2 rounded-xl text-xs font-semibold uppercase tracking-wider whitespace-nowrap transition h-10 font-heading flex items-center gap-1.5">
+            <span>Unseen</span>
+            <span id="unseenCountBadge" class="hidden px-1.5 py-0.5 rounded-full text-[10px] font-mono font-black bg-gold text-slate-950 leading-none">0</span>
           </button>
 
           <button id="viewModeBtn" onclick="toggleViewMode()" class="bg-obsidian-surface border border-obsidian-border text-zinc-300 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition flex items-center justify-center gap-1 h-10" title="Toggle Carousel / Grid View">
@@ -270,7 +271,7 @@
 
           <div id="playerPassContainer" class="hidden space-y-2 pt-1">
             <label class="block font-semibold text-zinc-400 text-[10px]">Enter Password</label>
-            <input type="password" id="identityPlayerPass" placeholder="Given to you by your coach" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            <input type="password" id="identityPlayerPass" onkeydown="if(event.key==='Enter') submitPlayerIdentity()" placeholder="Given to you by your coach" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
             <button onclick="submitPlayerIdentity()" class="w-full bg-gold active:bg-gold-dark text-slate-950 font-extrabold py-3 rounded-xl uppercase tracking-wider transition shadow h-11 text-xs font-heading">
               Enter Players' Lounge
             </button>
@@ -280,7 +281,7 @@
         <div class="bg-obsidian border border-obsidian-border/80 rounded-2xl p-3.5 space-y-2.5">
           <div class="font-bold text-zinc-200 font-heading">Parent / Guardian View</div>
           <div id="parentPassContainer" class="hidden space-y-2">
-            <input type="password" id="identityParentPass" placeholder="Enter Password" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            <input type="password" id="identityParentPass" onkeydown="if(event.key==='Enter') submitParentIdentity()" placeholder="Enter Password" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
             <button onclick="submitParentIdentity()" class="w-full bg-zinc-800 active:bg-zinc-700 text-white font-bold py-2.5 rounded-xl uppercase tracking-wider transition h-10 font-heading">
               Authenticate Parent View
             </button>
@@ -293,7 +294,7 @@
         <div class="bg-obsidian border border-obsidian-border/80 rounded-2xl p-3.5 space-y-2.5">
           <div class="font-bold text-zinc-200 font-heading">Coach / Admin</div>
           <div id="coachPassContainer" class="hidden space-y-2">
-            <input type="password" id="identityCoachPass" placeholder="Enter Password" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            <input type="password" id="identityCoachPass" onkeydown="if(event.key==='Enter') submitCoachIdentity()" placeholder="Enter Password" class="w-full bg-obsidian-surface border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
             <button onclick="submitCoachIdentity()" class="w-full bg-zinc-800 active:bg-zinc-700 text-white font-bold py-2.5 rounded-xl uppercase tracking-wider transition h-10 font-heading">
               Authenticate
             </button>
@@ -583,6 +584,7 @@
     ].sort();
 
     const VALID_CATEGORIES = ["General", "Stats", "Film", "Culture", "Feedback"];
+    const QUICK_EMOJIS = ["🔥", "💯", "👀", "💪"];
     const DEFAULT_GSHEET_URL = "https://script.google.com/macros/s/AKfycbyJKTH0YGIFR2yDGa0C29bq0wzM6ie6fY3Y_GBsv8WY_nZ0AtEms0bWVmGfD5Oc8pMh5Q/exec";
 
     let nextGameInfo = {
@@ -607,6 +609,7 @@
         seenBy: [],
         targetPlayers: [],
         comments: [],
+        reactions: {},
         poll: null
       }
     ];
@@ -691,6 +694,11 @@
       if (!fullName) return '';
       const parts = fullName.trim().split(' ');
       return parts.slice(1).join(' ').trim();
+    }
+
+    function getPlayerFirstName(fullName) {
+      if (!fullName) return '';
+      return fullName.trim().split(' ')[0];
     }
 
     function getCategoryBadgeClass(catName) {
@@ -869,6 +877,7 @@
                   seenBy: Array.isArray(p.seenBy) ? p.seenBy : [],
                   targetPlayers: Array.isArray(p.targetPlayers) ? p.targetPlayers : [],
                   comments: Array.isArray(p.comments) ? p.comments : [],
+                  reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : {},
                   poll: p.poll && typeof p.poll === 'object' ? {
                     question: String(p.poll.question || ''),
                     options: Array.isArray(p.poll.options) ? p.poll.options : [],
@@ -876,7 +885,11 @@
                   } : null
                 }));
                 localStorage.setItem('jlc_wolves_posts', JSON.stringify(posts));
-                renderPosts();
+                if (currentProfile.role === 'player') {
+                  jumpToFirstUnread();
+                } else {
+                  renderPosts();
+                }
               }
 
               isDataLoaded = true;
@@ -918,6 +931,7 @@
           seenBy: Array.isArray(p.seenBy) ? p.seenBy : [],
           targetPlayers: Array.isArray(p.targetPlayers) ? p.targetPlayers : [],
           comments: Array.isArray(p.comments) ? p.comments : [],
+          reactions: p.reactions && typeof p.reactions === 'object' ? p.reactions : {},
           poll: p.poll || null
         })),
         nextGame: {
@@ -1022,11 +1036,41 @@
       }
     }
 
+    /* OPTION 2: AUTO-JUMP TO OLDEST UNREAD POST FOR LOGGED-IN PLAYER */
+    function jumpToFirstUnread() {
+      if (currentProfile.role !== 'player' || !currentProfile.name) {
+        currentCarouselIndex = 0;
+        renderPosts();
+        return;
+      }
+      const filtered = getFilteredPosts();
+      let oldestUnreadIdx = -1;
+      for (let i = filtered.length - 1; i >= 0; i--) {
+        if (!filtered[i].seenBy || !filtered[i].seenBy.includes(currentProfile.name)) {
+          oldestUnreadIdx = i;
+          break;
+        }
+      }
+      currentCarouselIndex = oldestUnreadIdx >= 0 ? oldestUnreadIdx : 0;
+      renderPosts();
+    }
+
     function completeIdentityLogin() {
       document.getElementById('identityModal').classList.add('hidden');
       updateHeaderBadge();
-      renderPosts();
-      showToast(`Welcome ${currentProfile.name}`);
+      if (currentProfile.role === 'player') {
+        jumpToFirstUnread();
+        const unreadCount = getUnreadCountForPlayer();
+        if (unreadCount > 0) {
+          showToast(`Welcome ${getPlayerFirstName(currentProfile.name)} — ${unreadCount} unseen notice${unreadCount === 1 ? '' : 's'}`);
+        } else {
+          showToast(`Welcome ${currentProfile.name} — You're all caught up!`);
+        }
+      } else {
+        currentCarouselIndex = 0;
+        renderPosts();
+        showToast(`Welcome ${currentProfile.name}`);
+      }
     }
 
     function updateHeaderBadge() {
@@ -1086,6 +1130,32 @@
       if (startSeconds > 0) params.set('start', String(startSeconds));
 
       return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+    }
+
+    function getUnreadCountForPlayer() {
+      if (currentProfile.role !== 'player' || !currentProfile.name) return 0;
+      return posts.filter(post => {
+        const targets = post.targetPlayers || [];
+        const isVisible = targets.length === 0 || targets.includes(currentProfile.name);
+        const isUnread = !post.seenBy || !post.seenBy.includes(currentProfile.name);
+        return isVisible && isUnread;
+      }).length;
+    }
+
+    function updateUnseenCounterBadge() {
+      const badge = document.getElementById('unseenCountBadge');
+      if (!badge) return;
+      if (currentProfile.role !== 'player') {
+        badge.classList.add('hidden');
+        return;
+      }
+      const count = getUnreadCountForPlayer();
+      if (count > 0) {
+        badge.innerText = count;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
     }
 
     function getFilteredPosts() {
@@ -1166,6 +1236,7 @@
     }
 
     function renderPosts() {
+      updateUnseenCounterBadge();
       const displayArea = document.getElementById('displayArea');
       const filtered = getFilteredPosts();
 
@@ -1175,8 +1246,8 @@
         displayArea.innerHTML = `
           <div class="bg-obsidian-card border border-obsidian-border rounded-2xl p-6 text-center space-y-1.5 max-w-xs w-full">
             <svg class="w-8 h-8 text-zinc-600 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"></path></svg>
-            <div class="text-xs font-bold text-zinc-400 font-heading">No updates found</div>
-            <div class="text-[11px] text-zinc-600">Try adjusting your filters</div>
+            <div class="text-xs font-bold text-zinc-400 font-heading">${unseenOnly ? 'All caught up!' : 'No updates found'}</div>
+            <div class="text-[11px] text-zinc-600">${unseenOnly ? 'You have read every notice.' : 'Try adjusting your filters'}</div>
           </div>
         `;
         return;
@@ -1191,6 +1262,40 @@
       } else {
         renderGridView(displayArea, filtered);
       }
+    }
+
+    /* OPTION 5: QUICK EMOJI REACTIONS */
+    function toggleReaction(postId, emoji) {
+      if (!currentProfile.name || currentProfile.role === 'parent') {
+        showToast('Log in as a player or coach to react');
+        return;
+      }
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+
+      if (!post.reactions || typeof post.reactions !== 'object') {
+        post.reactions = {};
+      }
+      if (!Array.isArray(post.reactions[emoji])) {
+        post.reactions[emoji] = [];
+      }
+
+      const list = post.reactions[emoji];
+      const idx = list.indexOf(currentProfile.name);
+      if (idx > -1) {
+        list.splice(idx, 1);
+      } else {
+        list.push(currentProfile.name);
+        // Auto-mark as seen when a player reacts
+        if (currentProfile.role === 'player') {
+          if (!post.seenBy) post.seenBy = [];
+          if (!post.seenBy.includes(currentProfile.name)) {
+            post.seenBy.push(currentProfile.name);
+          }
+        }
+      }
+
+      saveData();
     }
 
     function submitPollVote(postId, optionIdx) {
@@ -1280,6 +1385,17 @@
       const seenPlayers = audienceList.filter(p => post.seenBy && post.seenBy.includes(p));
       const unseenPlayers = audienceList.filter(p => !post.seenBy || !post.seenBy.includes(p));
       const seenCount = seenPlayers.length;
+
+      /* OPTION 3: PEER MOMENTUM FIRST-NAME SUMMARY */
+      let peerSeenSummaryHtml = '';
+      if (seenPlayers.length > 0) {
+        const firstNames = seenPlayers.map(getPlayerFirstName);
+        const shown = firstNames.slice(0, 3).join(', ');
+        const extra = firstNames.length > 3 ? ` +${firstNames.length - 3} more` : '';
+        peerSeenSummaryHtml = `<div class="text-[10px] text-zinc-400 truncate">Seen by <span class="text-zinc-200 font-semibold">${shown}</span>${extra}</div>`;
+      } else {
+        peerSeenSummaryHtml = `<div class="text-[10px] text-zinc-500 italic">Be the first to mark as seen</div>`;
+      }
       
       const isAcknowledged = currentProfile.role === 'player' && post.seenBy && post.seenBy.includes(currentProfile.name);
       const isUnseenByPlayer = currentProfile.role === 'player' && !isAcknowledged;
@@ -1349,7 +1465,6 @@
 
         const optionsHtml = post.poll.options.map((opt, optIdx) => {
           const votersForOption = audienceList.filter(p => responses[p] === optIdx);
-          // Also include any voter who might not be in filtered audienceList just in case
           Object.keys(responses).forEach(voter => {
             if (responses[voter] === optIdx && !votersForOption.includes(voter)) {
               votersForOption.push(voter);
@@ -1427,6 +1542,34 @@
           </div>
         `;
       }
+
+      /* OPTION 5: QUICK EMOJI REACTION BAR HTML */
+      const reactionsObj = post.reactions || {};
+      const canReact = currentProfile.role === 'player' || currentProfile.role === 'coach';
+      const reactionsBarHtml = `
+        <div class="flex items-center gap-1.5 pt-1 flex-wrap">
+          ${QUICK_EMOJIS.map(emoji => {
+            const reactors = Array.isArray(reactionsObj[emoji]) ? reactionsObj[emoji] : [];
+            const hasReacted = currentProfile.name && reactors.includes(currentProfile.name);
+            const count = reactors.length;
+            const titleText = count > 0 ? reactors.join(', ') : `React with ${emoji}`;
+            return `
+              <button 
+                type="button"
+                ${canReact ? `onclick="toggleReaction('${post.id}', '${emoji}')"` : ''}
+                title="${titleText}"
+                class="px-2.5 py-1 rounded-full text-xs border transition flex items-center gap-1 ${
+                  hasReacted 
+                    ? 'bg-gold/20 border-gold text-gold font-bold shadow-sm' 
+                    : 'bg-obsidian border-obsidian-border text-zinc-300 ' + (canReact ? 'hover:border-gold/50 active:scale-95' : 'cursor-default')
+                }">
+                <span>${emoji}</span>
+                ${count > 0 ? `<span class="text-[10px] font-mono font-bold">${count}</span>` : ''}
+              </button>
+            `;
+          }).join('')}
+        </div>
+      `;
 
       const isCoach = currentProfile.role === 'coach';
       const comments = post.comments || [];
@@ -1575,6 +1718,8 @@
             ` : ''}
           </div>
 
+          ${reactionsBarHtml}
+
           ${commentsSectionHtml}
         </div>
 
@@ -1592,12 +1737,13 @@
             <div class="w-full bg-obsidian rounded-full h-1.5 overflow-hidden border border-obsidian-border ${isCoach ? 'group-hover:border-gold/70 transition' : ''}">
               <div class="bg-gold h-full transition-all duration-500" style="width: ${(seenCount / effectiveTotalPlayers) * 100}%"></div>
             </div>
+            ${peerSeenSummaryHtml}
           </div>
 
           <div class="flex items-center justify-between gap-2">
             ${currentProfile.role === 'player' ? `
               <button onclick="toggleAcknowledge('${post.id}')" class="w-full ${isAcknowledged ? 'bg-emerald-950 text-emerald-300 border-emerald-700' : 'bg-gold active:bg-gold-dark text-slate-950 border-gold font-extrabold shadow-[0_0_15px_rgba(221,175,111,0.3)]'} border py-2.5 rounded-xl text-xs transition flex items-center justify-center gap-1.5 h-11 uppercase tracking-wider font-heading">
-                ${isAcknowledged ? 'Marked as Seen' : 'Mark as Seen'}
+                ${isAcknowledged ? '✓ Marked as Seen' : 'Mark as Seen'}
               </button>
             ` : `
               <div class="text-[10px] text-zinc-500 font-semibold uppercase tracking-wider truncate max-w-[140px]" title="${isTargeted ? 'Target: ' + targets.join(', ') : 'All Players'}">
@@ -1709,12 +1855,17 @@
       const dotsContainer = document.createElement('div');
       dotsContainer.className = "flex items-center gap-1.5 flex-wrap justify-center max-w-xs";
 
-      filtered.forEach((_, idx) => {
+      filtered.forEach((p, idx) => {
         const dot = document.createElement('button');
         dot.onclick = () => jumpToCarouselIndex(idx);
-        dot.className = idx === currentCarouselIndex 
-          ? "w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_8px_rgba(221,175,111,0.8)] transition-all"
-          : "w-2 h-2 rounded-full bg-obsidian-border transition-all";
+        const isDotUnread = currentProfile.role === 'player' && (!p.seenBy || !p.seenBy.includes(currentProfile.name));
+        if (idx === currentCarouselIndex) {
+          dot.className = "w-2.5 h-2.5 rounded-full bg-gold shadow-[0_0_8px_rgba(221,175,111,0.8)] transition-all";
+        } else if (isDotUnread) {
+          dot.className = "w-2 h-2 rounded-full bg-gold/45 border border-gold/70 transition-all";
+        } else {
+          dot.className = "w-2 h-2 rounded-full bg-obsidian-border transition-all";
+        }
         dotsContainer.appendChild(dot);
       });
 
@@ -1751,7 +1902,8 @@
         showToast('Notice unmarked');
       } else {
         post.seenBy.push(currentProfile.name);
-        showToast('Marked as seen');
+        const remaining = getUnreadCountForPlayer();
+        showToast(remaining > 0 ? `Marked as seen (${remaining} left)` : 'Marked as seen — All caught up!');
       }
       saveData();
     }
@@ -2000,6 +2152,7 @@
           seenBy: [],
           targetPlayers: [...selectedTargetPlayers],
           comments: [],
+          reactions: {},
           poll: pollData
         };
         posts.unshift(newPost);
