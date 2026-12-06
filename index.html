@@ -104,12 +104,56 @@
       visibility: visible;
       transform: translateY(0) scale(1);
     }
+
+    /* BRIGHT FLASHING UNSEEN LOGIN BANNER */
+    @keyframes unseenFlashGlow {
+      0%, 100% {
+        box-shadow: 0 0 35px rgba(251, 191, 36, 0.85), 0 0 80px rgba(221, 175, 111, 0.55), inset 0 0 24px rgba(251, 191, 36, 0.35);
+        border-color: #fde047;
+        transform: scale(1);
+      }
+      50% {
+        box-shadow: 0 0 12px rgba(221, 175, 111, 0.3), 0 0 25px rgba(221, 175, 111, 0.15);
+        border-color: #ddaf6f;
+        transform: scale(1.03);
+      }
+    }
+    .unseen-flash-box {
+      animation: unseenFlashGlow 0.95s ease-in-out infinite;
+    }
   </style>
 </head>
 <body class="font-sans antialiased min-h-screen flex flex-col custom-scrollbar select-none m-0 p-0 w-full">
 
   <!-- TOAST NOTIFICATION CONTAINER -->
   <div id="toastContainer" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-11/12 max-w-xs"></div>
+
+  <!-- CENTRAL FLASHING UNSEEN NOTICE ALERT MODAL -->
+  <div id="unseenAlertOverlay" onclick="closeUnseenAlert()" class="hidden fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 cursor-pointer">
+    <div onclick="event.stopPropagation(); closeUnseenAlert();" class="unseen-flash-box bg-gradient-to-b from-amber-950 via-obsidian-card to-obsidian border-2 border-yellow-300 rounded-3xl max-w-sm w-full p-6 sm:p-7 text-center space-y-4 cursor-pointer">
+      <div class="w-16 h-16 rounded-2xl bg-gradient-to-tr from-amber-500 to-yellow-300 text-slate-950 flex items-center justify-center mx-auto shadow-lg shadow-amber-400/50 animate-bounce">
+        <svg class="w-9 h-9 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+        </svg>
+      </div>
+
+      <div class="space-y-1">
+        <div id="unseenAlertGreeting" class="text-xs font-extrabold uppercase tracking-widest text-yellow-300 font-heading">
+          WELCOME BACK
+        </div>
+        <h2 id="unseenAlertHeadline" class="font-display text-4xl sm:text-5xl font-bold tracking-wider text-white uppercase leading-none drop-shadow">
+          2 UNSEEN NOTICES
+        </h2>
+        <p class="text-xs sm:text-sm text-amber-100/90 pt-1 font-medium">
+          Review your unread updates and tap <strong class="text-yellow-300">Mark as Seen</strong> on each card.
+        </p>
+      </div>
+
+      <button onclick="closeUnseenAlert()" class="w-full bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 active:scale-95 text-slate-950 font-black py-3.5 rounded-2xl uppercase tracking-wider text-sm shadow-xl shadow-amber-400/30 transition font-heading">
+        View Unseen Notices &rarr;
+      </button>
+    </div>
+  </div>
 
   <!-- TOP HEADER -->
   <header class="bg-obsidian-surface border-b border-obsidian-border/80 sticky top-0 z-30 shadow-2xl backdrop-blur-md bg-opacity-95 w-full m-0">
@@ -683,6 +727,25 @@
       }, 2500);
     }
 
+    /* CENTRAL FLASHING UNSEEN NOTICE MODAL CONTROLS */
+    function showUnseenAlert(count, firstName) {
+      const overlay = document.getElementById('unseenAlertOverlay');
+      const greetingEl = document.getElementById('unseenAlertGreeting');
+      const headlineEl = document.getElementById('unseenAlertHeadline');
+      if (!overlay || !headlineEl) return;
+
+      if (greetingEl) {
+        greetingEl.innerText = `WELCOME BACK, ${firstName.toUpperCase()}`;
+      }
+      headlineEl.innerText = `${count} UNSEEN NOTICE${count === 1 ? '' : 'S'}`;
+      overlay.classList.remove('hidden');
+    }
+
+    function closeUnseenAlert() {
+      const overlay = document.getElementById('unseenAlertOverlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
     function getCategoryArray(catVal) {
       if (Array.isArray(catVal)) return catVal;
       if (!catVal) return ['General'];
@@ -887,6 +950,10 @@
                 localStorage.setItem('jlc_wolves_posts', JSON.stringify(posts));
                 if (currentProfile.role === 'player') {
                   jumpToFirstUnread();
+                  const unreadCount = getUnreadCountForPlayer();
+                  if (unreadCount > 0 && !document.getElementById('unseenAlertOverlay').classList.contains('hidden')) {
+                    showUnseenAlert(unreadCount, getPlayerFirstName(currentProfile.name));
+                  }
                 } else {
                   renderPosts();
                 }
@@ -1036,7 +1103,7 @@
       }
     }
 
-    /* OPTION 2: AUTO-JUMP TO OLDEST UNREAD POST FOR LOGGED-IN PLAYER */
+    /* AUTO-JUMP TO OLDEST UNREAD POST FOR LOGGED-IN PLAYER */
     function jumpToFirstUnread() {
       if (currentProfile.role !== 'player' || !currentProfile.name) {
         currentCarouselIndex = 0;
@@ -1062,7 +1129,7 @@
         jumpToFirstUnread();
         const unreadCount = getUnreadCountForPlayer();
         if (unreadCount > 0) {
-          showToast(`Welcome ${getPlayerFirstName(currentProfile.name)} — ${unreadCount} unseen notice${unreadCount === 1 ? '' : 's'}`);
+          showUnseenAlert(unreadCount, getPlayerFirstName(currentProfile.name));
         } else {
           showToast(`Welcome ${currentProfile.name} — You're all caught up!`);
         }
@@ -1264,7 +1331,7 @@
       }
     }
 
-    /* OPTION 5: QUICK EMOJI REACTIONS */
+    /* QUICK EMOJI REACTIONS */
     function toggleReaction(postId, emoji) {
       if (!currentProfile.name || currentProfile.role === 'parent') {
         showToast('Log in as a player or coach to react');
@@ -1286,7 +1353,6 @@
         list.splice(idx, 1);
       } else {
         list.push(currentProfile.name);
-        // Auto-mark as seen when a player reacts
         if (currentProfile.role === 'player') {
           if (!post.seenBy) post.seenBy = [];
           if (!post.seenBy.includes(currentProfile.name)) {
@@ -1386,7 +1452,7 @@
       const unseenPlayers = audienceList.filter(p => !post.seenBy || !post.seenBy.includes(p));
       const seenCount = seenPlayers.length;
 
-      /* OPTION 3: PEER MOMENTUM FIRST-NAME SUMMARY */
+      /* PEER MOMENTUM FIRST-NAME SUMMARY */
       let peerSeenSummaryHtml = '';
       if (seenPlayers.length > 0) {
         const firstNames = seenPlayers.map(getPlayerFirstName);
@@ -1543,7 +1609,7 @@
         `;
       }
 
-      /* OPTION 5: QUICK EMOJI REACTION BAR HTML */
+      /* QUICK EMOJI REACTION BAR HTML */
       const reactionsObj = post.reactions || {};
       const canReact = currentProfile.role === 'player' || currentProfile.role === 'coach';
       const reactionsBarHtml = `
