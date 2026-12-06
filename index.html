@@ -448,10 +448,10 @@
         </div>
 
         <div class="space-y-2.5 pt-2 border-t border-obsidian-border">
-          <div class="font-bold text-gold text-[11px] uppercase tracking-wider font-heading">Attachments (Optional)</div>
+          <div class="font-bold text-gold text-[11px] uppercase tracking-wider font-heading">Attachments & Film (Optional)</div>
           
           <div>
-            <input type="url" id="postWebLink" placeholder="External Web Link URL" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            <input type="url" id="postWebLink" placeholder="YouTube Film Link or External Web URL" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
           </div>
 
           <div>
@@ -1017,6 +1017,42 @@
       return url;
     }
 
+    /* YOUTUBE FILM EMBED PARSER */
+    function parseYouTubeEmbedUrl(url) {
+      if (!url) return null;
+      const regExp = /(?:youtube\.com\/(?:watch\?v=|embed\/|v\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/;
+      const match = url.match(regExp);
+      if (!match) return null;
+
+      const videoId = match[1];
+      let startSeconds = 0;
+
+      // Extract optional timestamp (?t=90, ?t=1m30s, or ?start=90)
+      const timeMatch = url.match(/[?&](?:t|start)=([0-9hms]+)/i);
+      if (timeMatch) {
+        const tVal = timeMatch[1];
+        if (/^\d+$/.test(tVal)) {
+          startSeconds = parseInt(tVal, 10);
+        } else {
+          const hrs = tVal.match(/(\d+)h/i);
+          const mins = tVal.match(/(\d+)m/i);
+          const secs = tVal.match(/(\d+)s/i);
+          if (hrs) startSeconds += parseInt(hrs[1], 10) * 3600;
+          if (mins) startSeconds += parseInt(mins[1], 10) * 60;
+          if (secs) startSeconds += parseInt(secs[1], 10);
+        }
+      }
+
+      const params = new URLSearchParams({
+        rel: '0',
+        iv_load_policy: '3',
+        playsinline: '1'
+      });
+      if (startSeconds > 0) params.set('start', String(startSeconds));
+
+      return `https://www.youtube-nocookie.com/embed/${videoId}?${params.toString()}`;
+    }
+
     function getFilteredPosts() {
       const searchQuery = document.getElementById('searchInput').value.toLowerCase();
       return posts.filter(post => {
@@ -1210,6 +1246,7 @@
       const isAcknowledged = currentProfile.role === 'player' && post.seenBy && post.seenBy.includes(currentProfile.name);
       const isUnseenByPlayer = currentProfile.role === 'player' && !isAcknowledged;
       const parsedImg = parseDriveImageUrl(post.imgLink);
+      const youtubeEmbedUrl = parseYouTubeEmbedUrl(post.webLink);
       
       const catArr = getCategoryArray(post.category);
       const catBadgesHtml = catArr.map(c => `
@@ -1242,6 +1279,29 @@
         `;
       }
 
+      /* INLINE YOUTUBE FILM EMBED HTML */
+      const youtubeEmbedHtml = youtubeEmbedUrl ? `
+        <div class="mt-2 rounded-2xl overflow-hidden border border-purple-800/60 bg-black shadow-lg">
+          <div class="bg-obsidian-surface px-3 py-1.5 border-b border-obsidian-border flex items-center justify-between">
+            <span class="text-[10px] font-bold text-purple-300 uppercase tracking-wider font-heading flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5 text-purple-400" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+              Game Film Clip
+            </span>
+            <a href="${post.webLink}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-zinc-400 hover:text-gold font-mono underline">YouTube ↗</a>
+          </div>
+          <div class="relative w-full aspect-video bg-black">
+            <iframe 
+              src="${youtubeEmbedUrl}" 
+              title="${post.title.replace(/"/g, '&quot;')}" 
+              class="absolute inset-0 w-full h-full border-0"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
+              allowfullscreen
+              loading="lazy">
+            </iframe>
+          </div>
+        </div>
+      ` : '';
+
       /* MULTIPLE CHOICE / POLL HTML GENERATION */
       let pollHtml = '';
       if (post.poll && post.poll.options && post.poll.options.length >= 2) {
@@ -1255,7 +1315,6 @@
           const isSelected = playerResponse === optIdx;
 
           if (currentProfile.role === 'player') {
-            /* PLAYERS SEE OPTIONS TO SELECT, BUT RESULTS/PERCENTAGES ARE HIDDEN */
             return `
               <button onclick="submitPollVote('${post.id}', ${optIdx})" class="w-full text-left p-2.5 rounded-xl border text-xs transition flex items-center justify-between ${isSelected ? 'bg-gold/20 border-gold text-gold font-bold shadow-md' : 'bg-obsidian border-obsidian-border text-zinc-200 hover:border-gold/50'}">
                 <span class="font-medium flex items-center gap-2">
@@ -1268,7 +1327,6 @@
               </button>
             `;
           } else if (currentProfile.role === 'coach') {
-            /* COACH MODE SEES FULL LIVE PERCENTAGE BREAKDOWN ON THE CARD */
             return `
               <div class="w-full p-2.5 rounded-xl border border-obsidian-border bg-obsidian text-xs relative overflow-hidden flex items-center justify-between">
                 <div class="absolute left-0 top-0 bottom-0 bg-gold/15 pointer-events-none transition-all duration-500" style="width: ${pct}%"></div>
@@ -1280,7 +1338,6 @@
               </div>
             `;
           } else {
-            /* PARENTS / GUESTS SEE OPTIONS WITHOUT PERCENTAGES */
             return `
               <div class="w-full p-2.5 rounded-xl border border-obsidian-border bg-obsidian text-xs flex items-center justify-between">
                 <span class="font-medium text-zinc-200 flex items-center gap-2">
@@ -1397,6 +1454,8 @@
           
           <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed whitespace-pre-line">${post.content}</p>
 
+          ${youtubeEmbedHtml}
+
           ${pollHtml}
 
           ${parsedImg ? `
@@ -1406,7 +1465,7 @@
           ` : ''}
 
           <div class="flex flex-wrap items-center gap-2 pt-1">
-            ${post.webLink ? `
+            ${(post.webLink && !youtubeEmbedUrl) ? `
               <a href="${post.webLink}" target="_blank" class="inline-flex items-center gap-1.5 text-xs text-gold hover:underline font-semibold bg-obsidian px-3 py-1.5 rounded-xl border border-obsidian-border">
                 <svg class="w-3.5 h-3.5 text-gold" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
                 <span>Link</span>
