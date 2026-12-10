@@ -534,8 +534,9 @@
             <input type="url" id="postDocLink" placeholder="Google Drive / Document Link" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
           </div>
 
-          <div>
-            <input type="url" id="postImgLink" placeholder="Image URL or Drive Image Link" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+          <div class="space-y-1">
+            <input type="url" id="postImgLink" placeholder="Google Drive Image Share Link or Image URL" class="w-full bg-obsidian border border-obsidian-border rounded-xl px-3 py-2 text-white focus:outline-none focus:border-gold h-10">
+            <p class="text-[10px] text-zinc-500 px-1">For Google Drive images: set file sharing to <span class="text-zinc-300 font-semibold">Anyone with the link (Viewer)</span>.</p>
           </div>
         </div>
 
@@ -632,7 +633,7 @@
 
   <!-- FULL IMAGE PREVIEW MODAL -->
   <div id="imagePreviewModal" class="hidden fixed inset-0 bg-black/95 backdrop-blur-md z-50 flex items-center justify-center p-4 cursor-pointer" onclick="closeImageModal()">
-    <img id="imagePreviewImg" src="" class="max-w-full max-h-[85dvh] rounded-2xl shadow-2xl border border-obsidian-border">
+    <img id="imagePreviewImg" src="" referrerpolicy="no-referrer" class="max-w-full max-h-[85dvh] rounded-2xl shadow-2xl border border-obsidian-border">
   </div>
 
   <!-- APPLICATION LOGIC -->
@@ -1188,13 +1189,50 @@
       }
     }
 
+    /* GOOGLE DRIVE IMAGE PARSER + FALLBACK HANDLER */
+    function extractDriveFileId(url) {
+      if (!url) return null;
+      const match = String(url).trim().match(/(?:drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?.*id=|thumbnail\?.*id=)|lh3\.googleusercontent\.com\/d\/)([a-zA-Z0-9_-]{10,})/);
+      return match ? match[1] : null;
+    }
+
     function parseDriveImageUrl(url) {
       if (!url) return '';
-      if (url.includes('drive.google.com') && url.includes('/file/d/')) {
-        const fileId = url.split('/file/d/')[1].split('/')[0];
-        return `https://drive.google.com/uc?export=view&id=${fileId}`;
+      const trimmed = url.trim();
+      const fileId = extractDriveFileId(trimmed);
+      if (fileId) {
+        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1600`;
       }
-      return url;
+      return trimmed;
+    }
+
+    function handleDriveImgError(imgEl, originalUrl) {
+      const fileId = extractDriveFileId(originalUrl);
+      const step = parseInt(imgEl.dataset.fallbackStep || '0', 10);
+
+      if (fileId && step === 0) {
+        imgEl.dataset.fallbackStep = '1';
+        imgEl.src = `https://lh3.googleusercontent.com/d/${fileId}=w1600`;
+        return;
+      }
+
+      if (fileId && step === 1) {
+        imgEl.dataset.fallbackStep = '2';
+        imgEl.src = `https://drive.google.com/uc?export=view&id=${fileId}`;
+        return;
+      }
+
+      const container = imgEl.parentElement;
+      if (container) {
+        container.onclick = null;
+        container.classList.remove('cursor-pointer');
+        container.innerHTML = `
+          <div class="p-3 bg-obsidian-surface flex items-center justify-between gap-2 text-xs">
+            <span class="text-zinc-400">Image preview unavailable (check Drive sharing permissions).</span>
+            <a href="${originalUrl}" target="_blank" rel="noopener noreferrer" class="text-gold font-bold underline shrink-0">Open Image ↗</a>
+          </div>
+        `;
+      }
     }
 
     /* YOUTUBE FILM EMBED PARSER */
@@ -1481,6 +1519,15 @@
       showToast("Comment deleted!");
     }
 
+    function escapeHtmlAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
     function createPostCardElement(post, totalPlayers, isFeedMode = false) {
       const targets = post.targetPlayers || [];
       const isTargeted = targets.length > 0;
@@ -1505,6 +1552,8 @@
       const isAcknowledged = currentProfile.role === 'player' && post.seenBy && post.seenBy.includes(currentProfile.name);
       const isUnseenByPlayer = currentProfile.role === 'player' && !isAcknowledged;
       const parsedImg = parseDriveImageUrl(post.imgLink);
+      const safeOriginalImg = escapeHtmlAttr(post.imgLink);
+      const safeParsedImg = escapeHtmlAttr(parsedImg);
       const youtubeEmbedUrl = parseYouTubeEmbedUrl(post.webLink);
       
       const catArr = getCategoryArray(post.category);
@@ -1551,7 +1600,7 @@
           <div class="relative w-full aspect-video bg-black">
             <iframe 
               src="${youtubeEmbedUrl}" 
-              title="${post.title.replace(/"/g, '&quot;')}" 
+              title="${escapeHtmlAttr(post.title)}" 
               class="absolute inset-0 w-full h-full border-0"
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
               allowfullscreen
@@ -1778,8 +1827,12 @@
         : "p-4 sm:p-5 flex-1 overflow-y-auto space-y-3 custom-scrollbar";
 
       const imgContainerClass = isFeedMode
-        ? "mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-[420px] cursor-pointer"
-        : "mt-2 rounded-2xl overflow-hidden border border-obsidian-border max-h-44 cursor-pointer";
+        ? "mt-2 rounded-2xl overflow-hidden border border-obsidian-border bg-obsidian cursor-pointer"
+        : "mt-2 rounded-2xl overflow-hidden border border-obsidian-border bg-obsidian max-h-56 cursor-pointer";
+
+      const imgClass = isFeedMode
+        ? "w-full max-h-[520px] object-contain mx-auto block"
+        : "w-full h-full object-cover block";
 
       card.innerHTML = `
         ${urgencyStrip ? `<div class="rounded-t-3xl overflow-hidden shrink-0">${urgencyStrip}</div>` : ''}
@@ -1817,8 +1870,14 @@
           ${pollHtml}
 
           ${parsedImg ? `
-            <div class="${imgContainerClass}" onclick="openImageModal('${parsedImg}')">
-              <img src="${parsedImg}" class="w-full h-full object-cover" alt="Attachment Image">
+            <div class="${imgContainerClass}" onclick="openImageModal(this.querySelector('img').src)">
+              <img 
+                src="${safeParsedImg}" 
+                referrerpolicy="no-referrer"
+                loading="lazy"
+                onerror="handleDriveImgError(this, '${safeOriginalImg}')"
+                class="${imgClass}" 
+                alt="Attachment Image">
             </div>
           ` : ''}
 
@@ -2428,7 +2487,11 @@
     }
 
     function closeComplianceModal() { document.getElementById('complianceModal').classList.add('hidden'); }
-    function openImageModal(src) { document.getElementById('imagePreviewImg').src = src; document.getElementById('imagePreviewModal').classList.remove('hidden'); }
+    function openImageModal(src) {
+      if (!src) return;
+      document.getElementById('imagePreviewImg').src = src;
+      document.getElementById('imagePreviewModal').classList.remove('hidden');
+    }
     function closeImageModal() { document.getElementById('imagePreviewModal').classList.add('hidden'); }
   </script>
 
